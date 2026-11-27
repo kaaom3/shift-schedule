@@ -1086,11 +1086,11 @@
       const th = (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[ag]) ? AGENT_NAME_MAP[ag] : ag;
       renderAllViews();
       if (nextState) {
-        showToast(`🎁 ไฮไลท์คุณ${th} (${h.dayName} ${h.date}) เป็น "จับฉลากได้หยุดพิเศษ (คงโควตา)" เรียบร้อยแล้ว`);
+        showToast(`🎁 ไฮไลท์คุณ${th} (${h.dayName} ${h.date}) เป็น "หยุดพิเศษ" เรียบร้อยแล้ว`);
       } else {
-        showToast(`🔄 ยกเลิกไฮไลท์จับฉลากได้หยุดของคุณ${th} (${h.dayName} ${h.date}) แล้ว`);
+        showToast(`🔄 ยกเลิกไฮไลท์หยุดพิเศษของคุณ${th} (${h.dayName} ${h.date}) แล้ว`);
       }
-      saveScheduleToCloud(`ตั้งค่าไฮไลท์จับฉลากวันหยุด: คุณ${th} (${h.dayName} ${h.date})`);
+      saveScheduleToCloud(`ตั้งค่าไฮไลท์หยุดพิเศษ: คุณ${th} (${h.dayName} ${h.date})`);
     }
 
     function onAdminSlotModeChange() {
