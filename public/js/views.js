@@ -161,7 +161,7 @@
             text += `- ${thName} (${sh.label}) [${leave.leaveType}]\n`;
             holidayLeaves.push(`${thName} (${leave.leaveType}${leave.note ? ': ' + leave.note : ''})`);
           } else if (isLuckyOff) {
-            text += `- ${thName} (${sh.label}) [🎁 หยุดพิเศษ]\n`;
+            text += `- ${thName} (${sh.label}) [หยุดพิเศษ]\n`;
           } else {
             text += `- ${thName} (${sh.label})\n`;
           }
@@ -510,7 +510,7 @@
               }
               const isLuckyOff = Boolean(h.luckyOffSlots && h.luckyOffSlots[sIdx]);
               const luckyCardChipHtml = isLuckyOff
-                ? `<div style="margin-top:4px; display:inline-block; background:linear-gradient(135deg, #fef3c7, #fde68a); color:#92400e; border:1px solid #f59e0b; border-radius:4px; padding:2px 6px; font-size:10px; font-weight:700;">🎁 หยุดพิเศษ</div>`
+                ? `<div style="margin-top:4px; display:inline-block; background:linear-gradient(135deg, #fef3c7, #fde68a); color:#92400e; border:1px solid #f59e0b; border-radius:4px; padding:2px 6px; font-size:10px; font-weight:700;">✨ หยุดพิเศษ</div>`
                 : "";
 
               holChipsArr.push(`
