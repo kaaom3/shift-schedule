@@ -452,9 +452,15 @@ function renderMasterHolidayTable() {
       else if (isSwapped) tagTitle = `ส่งมอบ/แทนมาจากคุณ${origName} (คลิกเพื่อแลกเวรต่อได้)`;
 
       const slotJson = JSON.stringify({ yearAD, month, type: "HOLIDAY", hIdx, sIdx: s, agent: n, agName: n, label: `${h.dayName} ${h.date}`, code: `H${s+1}` }).replace(/"/g, '&quot;');
+      const isLuckyOff = Boolean(h.luckyOffSlots && h.luckyOffSlots[s]);
+      const luckyClass = isLuckyOff ? "lucky-off-highlight" : "";
+      const luckyChipHTML = isLuckyOff
+        ? `<span class="lucky-off-chip" title="จับฉลากได้หยุดพิเศษ (ไม่ต้องเข้าเวรจริง แต่คงโควตาวันหยุดเดิมไว้ 100%)">🎁 ได้หยุด (จับฉลาก)</span>`
+        : "";
       const adminEditBtn = isAdminMode ? `<button type="button" class="admin-slot-edit-btn admin-only" onclick="event.stopPropagation(); openAdminSlotEditModal(${slotJson})" title="Admin: แก้ไขเปลี่ยนคนเข้ากะนี้ (ไม่แสดงสีสลับ)">✏️</button>` : "";
+      const adminLuckyBtn = isAdminMode ? `<button type="button" class="admin-lucky-btn admin-only ${isLuckyOff ? 'active' : ''}" onclick="event.stopPropagation(); toggleHolidayLuckyOff(${hIdx}, ${s})" title="Admin: คลิกเพื่อไฮไลท์/ยกเลิก 'จับฉลากได้หยุดพิเศษ (คงโควตา)'">🎁</button>` : "";
       html += `<td onmouseenter="showHolidayJdTooltip(event, ${hIdx}, ${s})" onmousemove="moveJdTooltip(event)" onmouseleave="hideJdTooltip()">
-        <div style="margin-bottom:3px;"><span class="name-tag ${isHighlight} ${isSelected} ${swapClass} ${lockedClass} ${hasLeaveClass}" onclick="handleTagClickDirect(${slotJson})" title="${tagTitle}">${n}</span>${adminEditBtn}${adminLeaveAddBtn} ${leaveChipHTML}</div>
+        <div style="margin-bottom:3px;"><span class="name-tag ${isHighlight} ${isSelected} ${swapClass} ${lockedClass} ${hasLeaveClass} ${luckyClass}" onclick="handleTagClickDirect(${slotJson})" title="${tagTitle}">${n}</span>${adminEditBtn}${adminLuckyBtn}${adminLeaveAddBtn} ${luckyChipHTML} ${leaveChipHTML}</div>
       </td>`;
     }
 

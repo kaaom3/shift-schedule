@@ -1027,6 +1027,20 @@
       const asMasterCheck = document.getElementById("adminSlotAsMasterCheck");
       if (asMasterCheck) asMasterCheck.checked = true;
 
+      // Special Holiday Lucky Draw Off Checkbox
+      const luckyBox = document.getElementById("adminSlotLuckyOffBox");
+      const luckyCheck = document.getElementById("adminSlotLuckyOffCheck");
+      if (luckyBox && luckyCheck) {
+        if (slot.type === "HOLIDAY") {
+          luckyBox.style.display = "block";
+          const h = sched.holidays && sched.holidays[slot.hIdx];
+          luckyCheck.checked = Boolean(h && h.luckyOffSlots && h.luckyOffSlots[slot.sIdx]);
+        } else {
+          luckyBox.style.display = "none";
+          luckyCheck.checked = false;
+        }
+      }
+
       // Clear reason
       const reasonInput = document.getElementById("adminSlotEditReason");
       if (reasonInput) reasonInput.value = "";
@@ -1039,6 +1053,44 @@
       const modal = document.getElementById("adminSlotEditModal");
       if (modal) modal.classList.remove("show");
       currentEditingSlot = null;
+    }
+
+    function toggleHolidayLuckyOff(hIdx, sIdx) {
+      if (!isAdminMode && (!currentUser || currentUser.role !== "ADMIN")) {
+        showToast("🔒 เฉพาะหัวหน้างาน (Admin) จึงจะสามารถตั้งค่าไฮไลท์จับฉลากได้หยุดได้");
+        return;
+      }
+      const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
+      const month = parseInt(document.getElementById("monthSelect").value, 10);
+      const mData = getOrInitMonthSchedule(yearAD, month);
+      const sched = mData.schedule;
+      const origSched = mData.originalSchedule;
+      if (!sched || !Array.isArray(sched.holidays) || !sched.holidays[hIdx]) return;
+
+      const h = sched.holidays[hIdx];
+      if (!h.luckyOffSlots) h.luckyOffSlots = {};
+      const nextState = !h.luckyOffSlots[sIdx];
+      if (nextState) h.luckyOffSlots[sIdx] = true;
+      else delete h.luckyOffSlots[sIdx];
+
+      if (origSched && Array.isArray(origSched.holidays)) {
+        const origHol = origSched.holidays.find(oh => Number(oh.date) === Number(h.date)) || origSched.holidays[hIdx];
+        if (origHol) {
+          if (!origHol.luckyOffSlots) origHol.luckyOffSlots = {};
+          if (nextState) origHol.luckyOffSlots[sIdx] = true;
+          else delete origHol.luckyOffSlots[sIdx];
+        }
+      }
+
+      const ag = (h.shifts && h.shifts[sIdx]) || "";
+      const th = (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[ag]) ? AGENT_NAME_MAP[ag] : ag;
+      renderAllViews();
+      if (nextState) {
+        showToast(`🎁 ไฮไลท์คุณ${th} (${h.dayName} ${h.date}) เป็น "จับฉลากได้หยุดพิเศษ (คงโควตา)" เรียบร้อยแล้ว`);
+      } else {
+        showToast(`🔄 ยกเลิกไฮไลท์จับฉลากได้หยุดของคุณ${th} (${h.dayName} ${h.date}) แล้ว`);
+      }
+      saveScheduleToCloud(`ตั้งค่าไฮไลท์จับฉลากวันหยุด: คุณ${th} (${h.dayName} ${h.date})`);
     }
 
     function onAdminSlotModeChange() {
@@ -1132,12 +1184,21 @@
           h.shifts[slot.sIdx] = newAgent;
           slotDesc = `วันหยุด ${h.dayName} ${h.date} (${h.holidayName || ''}) กะที่ ${slot.sIdx + 1} [${meta.time || '09.00-18.00 น.'}]`;
 
+          const luckyCheck = document.getElementById("adminSlotLuckyOffCheck");
+          const isLuckyOff = Boolean(luckyCheck && luckyCheck.checked);
+          if (!h.luckyOffSlots) h.luckyOffSlots = {};
+          if (isLuckyOff) h.luckyOffSlots[slot.sIdx] = true;
+          else delete h.luckyOffSlots[slot.sIdx];
+
           if (asMaster) {
             // Also update originalSchedule baseline so origName === newAgent (NO SWAP COLOR!)
             if (origSched && Array.isArray(origSched.holidays)) {
               const origHol = (h && origSched.holidays.find(oh => Number(oh.date) === Number(h.date))) || origSched.holidays[slot.hIdx];
               if (origHol && origHol.shifts) {
                 origHol.shifts[slot.sIdx] = newAgent;
+                if (!origHol.luckyOffSlots) origHol.luckyOffSlots = {};
+                if (isLuckyOff) origHol.luckyOffSlots[slot.sIdx] = true;
+                else delete origHol.luckyOffSlots[slot.sIdx];
               }
             }
           }

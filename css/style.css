@@ -2423,3 +2423,54 @@
   color: #0284c7;
   transform: scale(1.15);
 }
+
+/* Special Holiday Lucky Draw Off Highlight (Keep Quota) */
+.name-tag.lucky-off-highlight {
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5) !important;
+  color: #065f46 !important;
+  border: 1.5px dashed #10b981 !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2) !important;
+}
+
+.lucky-off-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  margin-left: 3px;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(245, 158, 11, 0.15);
+}
+
+.admin-lucky-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 10px;
+  cursor: pointer;
+  margin-left: 2px;
+  vertical-align: middle;
+  line-height: 1.2;
+  transition: all 0.15s ease;
+}
+.admin-lucky-btn:hover {
+  background: #fde68a;
+  border-color: #f59e0b;
+  transform: scale(1.15);
+}
+.admin-lucky-btn.active {
+  background: #f59e0b;
+  color: #ffffff;
+  border-color: #d97706;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}

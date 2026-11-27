@@ -153,11 +153,15 @@
           const lKey = `H_${hIdx}_${sh.sIdx}`;
           const leave = leaves[lKey];
 
+          const isLuckyOff = Boolean(holiday.luckyOffSlots && holiday.luckyOffSlots[sh.sIdx]);
+
           if (!isFirstGroup) text += "\n";
           text += `${formatLineShiftHeader(sh.time)}\n`;
           if (leave) {
             text += `- ${thName} (${sh.label}) [${leave.leaveType}]\n`;
             holidayLeaves.push(`${thName} (${leave.leaveType}${leave.note ? ': ' + leave.note : ''})`);
+          } else if (isLuckyOff) {
+            text += `- ${thName} (${sh.label}) [🎁 จับฉลากได้หยุดพิเศษ - คงโควตา]\n`;
           } else {
             text += `- ${thName} (${sh.label})\n`;
           }
@@ -497,23 +501,28 @@
               const noteText = isBank && h.holidayName ? ` (${h.holidayName})` : "";
               const breakText = meta.breakTime ? ` • ${meta.breakTime}` : "";
 
-              // Check leave
+              // Check leave & lucky-off highlight
               const lKey = `H_${hIdx}_${sIdx}`;
               const leave = leaves[lKey];
               let leaveChipHtml = "";
               if (leave) {
                 leaveChipHtml = `<div class="leave-chip leave-${getLeaveClass(leave.leaveType)}" style="margin-top:4px; font-size:10px; padding:2px 6px;">${getLeaveIcon(leave.leaveType)} ${leave.leaveType}${leave.note ? ': ' + leave.note : ''}</div>`;
               }
+              const isLuckyOff = Boolean(h.luckyOffSlots && h.luckyOffSlots[sIdx]);
+              const luckyCardChipHtml = isLuckyOff
+                ? `<div style="margin-top:4px; display:inline-block; background:linear-gradient(135deg, #fef3c7, #fde68a); color:#92400e; border:1px solid #f59e0b; border-radius:4px; padding:2px 6px; font-size:10px; font-weight:700;">🎁 จับฉลากได้หยุดพิเศษ (คงโควตาเดิม)</div>`
+                : "";
 
               holChipsArr.push(`
-                <div style="background:#ffffff; border:1px solid ${isBank ? '#fde047' : '#fecdd3'}; border-radius:6px; padding:6px 10px; margin-bottom:4px; font-size:11.5px;">
+                <div style="background:${isLuckyOff ? '#ecfdf5' : '#ffffff'}; border:1px solid ${isLuckyOff ? '#10b981' : (isBank ? '#fde047' : '#fecdd3')}; border-radius:6px; padding:6px 10px; margin-bottom:4px; font-size:11.5px;">
                   <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <strong style="color:${isBank ? '#854d0e' : '#9f1239'};">${icon} ${h.dayName}ที่ ${h.date} ${monthShort}${noteText}</strong>
+                    <strong style="color:${isLuckyOff ? '#065f46' : (isBank ? '#854d0e' : '#9f1239')};">${icon} ${h.dayName}ที่ ${h.date} ${monthShort}${noteText}</strong>
                     <span style="font-size:10.5px; color:#b45309; font-weight:600;">${breakText}</span>
                   </div>
                   <div style="color:var(--text); font-size:11px; margin-top:2px;">
                     ⏰ <strong>${meta.time}</strong>
                   </div>
+                  ${luckyCardChipHtml}
                   ${leaveChipHtml}
                 </div>
               `);
