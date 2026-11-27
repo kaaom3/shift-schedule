@@ -150,23 +150,59 @@
       const month = parseInt(document.getElementById("monthSelect").value, 10);
       if (!dateVal || dateVal < 1 || dateVal > 31) return;
 
+      if (currentSchedule.holidays && currentSchedule.holidays.some(h => Number(h.date) === dateVal)) {
+        showToast(`⚠️ วันที่ ${dateVal} มีอยู่ในตารางวันหยุดแล้ว`);
+        return;
+      }
+
       const dt = new Date(yearAD, month - 1, dateVal);
       const dowName = THAI_DAYS[dt.getDay()];
       const shifts = [AGENTS[(dateVal*3)%20], AGENTS[(dateVal*3+5)%20], AGENTS[(dateVal*3+10)%20], AGENTS[(dateVal*3+15)%20]];
-      currentSchedule.holidays.push({ dayName: dowName, date: dateVal, note: noteVal, shifts });
+      const newHol = {
+        dayName: dowName,
+        date: dateVal,
+        note: noteVal,
+        isBankHoliday: true,
+        holidayName: noteVal,
+        shifts: [...shifts]
+      };
+      currentSchedule.holidays.push(newHol);
       currentSchedule.holidays.sort((a, b) => a.date - b.date);
+
+      if (originalSchedule && Array.isArray(originalSchedule.holidays)) {
+        if (!originalSchedule.holidays.some(h => Number(h.date) === dateVal)) {
+          originalSchedule.holidays.push(JSON.parse(JSON.stringify(newHol)));
+          originalSchedule.holidays.sort((a, b) => a.date - b.date);
+        }
+      }
 
       document.getElementById("quickHolDate").value = "";
       document.getElementById("quickHolName").value = "";
-      renderMasterHolidayTable();
+      if (typeof renderAllViews === "function") renderAllViews();
+      else renderMasterHolidayTable();
       showToast("เพิ่มวันหยุดพิเศษเรียบร้อยแล้ว");
       triggerAutoSaveToCloud("เพิ่มวันหยุดพิเศษ");
     }
 
-    function removeHoliday(idx) {
-      if (confirm("คุณต้องการลบวันหยุดนี้หรือไม่?")) {
-        currentSchedule.holidays.splice(idx, 1);
-        renderMasterHolidayTable();
+    function removeHoliday(idxOrDate) {
+      if (!currentSchedule || !Array.isArray(currentSchedule.holidays)) return;
+      let targetIdx = typeof idxOrDate === "number" ? idxOrDate : -1;
+      if (targetIdx < 0 || targetIdx >= currentSchedule.holidays.length) {
+        const dNum = parseInt(idxOrDate, 10);
+        targetIdx = currentSchedule.holidays.findIndex(h => Number(h.date) === dNum);
+      }
+      if (targetIdx === -1) return;
+
+      const targetHol = currentSchedule.holidays[targetIdx];
+      if (confirm(`คุณต้องการลบวันหยุด "${targetHol.dayName}ที่ ${targetHol.date}${targetHol.note ? ' (' + targetHol.note + ')' : ''}" หรือไม่?`)) {
+        currentSchedule.holidays.splice(targetIdx, 1);
+        const stillHasSameDate = currentSchedule.holidays.some(h => Number(h.date) === Number(targetHol.date));
+        if (!stillHasSameDate && originalSchedule && Array.isArray(originalSchedule.holidays)) {
+          const origIdx = originalSchedule.holidays.findIndex(h => Number(h.date) === Number(targetHol.date));
+          if (origIdx !== -1) originalSchedule.holidays.splice(origIdx, 1);
+        }
+        if (typeof renderAllViews === "function") renderAllViews();
+        else renderMasterHolidayTable();
         showToast("ลบวันหยุดเรียบร้อย");
         triggerAutoSaveToCloud("ลบวันหยุด");
       }

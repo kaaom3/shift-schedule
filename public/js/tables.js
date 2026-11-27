@@ -424,7 +424,8 @@ function renderMasterHolidayTable() {
       const isHighlight = highlightedAgent !== "ALL" && (n === highlightedAgent || (typeof isSameAgent === "function" && isSameAgent(n, highlightedAgent))) ? "highlight-user" : "";
       const isSelected = pendingSwapSlot && pendingSwapSlot.yearAD === yearAD && pendingSwapSlot.month === month && pendingSwapSlot.type === "HOLIDAY" && pendingSwapSlot.hIdx === hIdx && pendingSwapSlot.sIdx === s ? "selected-for-swap" : "";
       
-      const origName = originalSchedule.holidays?.[hIdx]?.shifts?.[s];
+      const origHol = originalSchedule.holidays?.find(oh => Number(oh.date) === Number(h.date)) || originalSchedule.holidays?.[hIdx];
+      const origName = origHol?.shifts?.[s];
       const isSwapped = !isViewingOriginal && origName && origName !== n;
       const swapClass = isSwapped ? "was-swapped" : "";
       const lockedClass = isLockedForUser || isViewingOriginal ? "name-tag-locked" : "";
@@ -459,7 +460,7 @@ function renderMasterHolidayTable() {
 
     if (isAdminMode) {
       html += `<td class="no-print admin-only" rowspan="${showJD ? 2 : 1}">
-        <button class="btn btn-outline btn-sm" onclick="removeHoliday('${h.date}')" style="color:var(--danger); padding:2px 6px;" title="ลบวันหยุดนี้">✕</button>
+        <button class="btn btn-outline btn-sm" onclick="removeHoliday(${hIdx})" style="color:var(--danger); padding:2px 6px;" title="ลบวันหยุดนี้">✕</button>
       </td>`;
     }
 

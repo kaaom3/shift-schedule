@@ -923,8 +923,10 @@
       let origAgent = "";
       if (slot.type === "WEEKDAY" && origSched && origSched.weeks && origSched.weeks[slot.wIdx]) {
         origAgent = (origSched.weeks[slot.wIdx].assignments && origSched.weeks[slot.wIdx].assignments[slot.cIdx]) ? origSched.weeks[slot.wIdx].assignments[slot.cIdx][slot.sIdx] : "";
-      } else if (slot.type === "HOLIDAY" && origSched && origSched.holidays && origSched.holidays[slot.hIdx]) {
-        origAgent = (origSched.holidays[slot.hIdx].shifts) ? origSched.holidays[slot.hIdx].shifts[slot.sIdx] : "";
+      } else if (slot.type === "HOLIDAY" && origSched && Array.isArray(origSched.holidays)) {
+        const curH = sched.holidays && sched.holidays[slot.hIdx];
+        const origHol = (curH && origSched.holidays.find(oh => Number(oh.date) === Number(curH.date))) || origSched.holidays[slot.hIdx];
+        origAgent = (origHol && origHol.shifts) ? origHol.shifts[slot.sIdx] : "";
       }
 
       const isSlotSwapped = origAgent && origAgent !== currentAgent;
@@ -1132,8 +1134,11 @@
 
           if (asMaster) {
             // Also update originalSchedule baseline so origName === newAgent (NO SWAP COLOR!)
-            if (origSched && origSched.holidays && origSched.holidays[slot.hIdx] && origSched.holidays[slot.hIdx].shifts) {
-              origSched.holidays[slot.hIdx].shifts[slot.sIdx] = newAgent;
+            if (origSched && Array.isArray(origSched.holidays)) {
+              const origHol = (h && origSched.holidays.find(oh => Number(oh.date) === Number(h.date))) || origSched.holidays[slot.hIdx];
+              if (origHol && origHol.shifts) {
+                origHol.shifts[slot.sIdx] = newAgent;
+              }
             }
           }
         }

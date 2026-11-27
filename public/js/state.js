@@ -581,8 +581,12 @@
     }
 
     function getWeekWorkingDays(w, yearAD, month, sched) {
+      const holidayDates = new Set();
+      if (sched && Array.isArray(sched.holidays)) {
+        sched.holidays.forEach(h => holidayDates.add(Number(h.date)));
+      }
       if (Array.isArray(w && w.days) && w.days.length > 0) {
-        return [...w.days];
+        return w.days.filter(d => !holidayDates.has(Number(d)));
       }
       const days = [];
       if (!w || !w.label) return days;
@@ -591,10 +595,6 @@
       if (mRange) {
         const start = parseInt(mRange[1], 10);
         const end = parseInt(mRange[2], 10);
-        const holidayDates = new Set();
-        if (sched && Array.isArray(sched.holidays)) {
-          sched.holidays.forEach(h => holidayDates.add(Number(h.date)));
-        }
         for (let d = start; d <= end; d++) {
           const dt = new Date(yearAD, month - 1, d);
           const dayOfWeek = dt.getDay(); // 0: Sun, 6: Sat
@@ -605,7 +605,8 @@
       } else {
         const mSingle = w.label.match(/(\d+)/);
         if (mSingle) {
-          days.push(parseInt(mSingle[1], 10));
+          const d = parseInt(mSingle[1], 10);
+          if (!holidayDates.has(d)) days.push(d);
         }
       }
       return days;
