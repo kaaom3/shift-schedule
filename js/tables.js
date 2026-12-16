@@ -8,6 +8,7 @@ function renderAllViews() {
   renderIndividualCards((document.getElementById("cardFilterSelect") && document.getElementById("cardFilterSelect").value) || "ALL");
   renderSwapHistoryTable();
   renderHourlyHeadcountTable();
+  if (typeof renderLeaveSummaryTab === "function") renderLeaveSummaryTab();
   renderMatrixTable();
   updateBadgesAndTitles();
   updateSwapPermissionUI();

@@ -436,6 +436,8 @@
       renderMasterWeekdayTable();
       renderMasterHolidayTable();
       renderIndividualCards();
+      if (typeof renderLeaveSummaryTab === "function") renderLeaveSummaryTab();
+      if (typeof updateBadgesAndTitles === "function") updateBadgesAndTitles();
       showToast(`✅ บันทึกสถานะ ${selectedType} (${datesText}) ของคุณ${agentName} เรียบร้อยแล้ว`);
       saveScheduleToCloud(`บันทึกการลา: ${agentName} (${selectedType} ${datesText}) โดย ${opName}`);
     }
@@ -454,6 +456,8 @@
       renderMasterWeekdayTable();
       renderMasterHolidayTable();
       renderIndividualCards();
+      if (typeof renderLeaveSummaryTab === "function") renderLeaveSummaryTab();
+      if (typeof updateBadgesAndTitles === "function") updateBadgesAndTitles();
       showToast(`🗑️ ลบสถานะการลาของคุณ${agentName} เรียบร้อยแล้ว`);
       saveScheduleToCloud(`ยกเลิกการลา: ${agentName}`);
     }

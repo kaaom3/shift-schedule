@@ -400,16 +400,19 @@
             cell.border = headerBorder;
           });
 
+          const monthLeaveRecs = (typeof collectMonthLeaveRecords === 'function') ? collectMonthLeaveRecords(yearAD, month) : [];
+
           AGENTS.forEach((a, idx) => {
-            let callCount = 0, holCount = 0, leaveCount = 0;
+            let callCount = 0, holCount = 0;
+            let leaveCount = monthLeaveRecs
+              .filter(r => r.agent === a)
+              .reduce((sum, r) => sum + (r.dayCount || 0), 0);
             currentSchedule.weeks.forEach((w, wIdx) => {
               WEEKDAY_COLUMNS.forEach((col, cIdx) => {
                 const list = w.assignments[cIdx] || [];
                 list.forEach((ag, sIdx) => {
                   if (ag === a) {
                     if (col.code === '8C' || col.code === '8.3C') callCount++;
-                    const lKey = `W_${wIdx}_${cIdx}_${sIdx}`;
-                    if (leaves[lKey]) leaveCount++;
                   }
                 });
               });
@@ -419,8 +422,6 @@
               h.shifts.forEach((ag, sIdx) => {
                 if (ag === a) {
                   holCount++;
-                  const lKey = `H_${hIdx}_${sIdx}`;
-                  if (leaves[lKey]) leaveCount++;
                 }
               });
             });
@@ -469,6 +470,92 @@
             if (leaveCount > 0) {
               cLeave.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFC2410C' } };
             }
+          });
+
+          // =========================================================
+          // 4B. SHEET: สรุปการลาประจำเดือน (Monthly Leave Overview)
+          // =========================================================
+          const wsLeave = wb.addWorksheet('สรุปการลาประจำเดือน', {
+            views: [{ showGridLines: true }],
+            pageSetup: { orientation: 'landscape', fitToWidth: 1, fitToHeight: 0 }
+          });
+
+          wsLeave.columns = [
+            { key: 'no', width: 8 },
+            { key: 'user', width: 20 },
+            { key: 'th', width: 20 },
+            { key: 'vac', width: 14 },
+            { key: 'sick', width: 14 },
+            { key: 'bus', width: 14 },
+            { key: 'train', width: 14 },
+            { key: 'total', width: 14 },
+            { key: 'detail', width: 52 }
+          ];
+
+          wsLeave.mergeCells('A1:I1');
+          for (let c = 1; c <= 9; c++) {
+            wsLeave.getCell(1, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC2410C' } };
+          }
+          const lvTitle = wsLeave.getCell('A1');
+          lvTitle.value = `สรุปภาพรวมการลาประจำเดือน ${monthName} พ.ศ. ${yearTH}`;
+          lvTitle.font = { name: 'Sarabun', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
+          lvTitle.alignment = { horizontal: 'center', vertical: 'middle' };
+          wsLeave.getRow(1).height = 40;
+
+          wsLeave.getRow(2).height = 28;
+          const lvHeaders = ['ลำดับ', 'ชื่อพนักงาน (EN)', 'ชื่อภาษาไทย', 'ลาพักร้อน (วัน)', 'ลาป่วย (วัน)', 'ลากิจ (วัน)', 'อบรม (วัน)', 'รวมวันลา', 'รายละเอียดวันที่ลา / หมายเหตุ'];
+          lvHeaders.forEach((txt, idx) => {
+            const cell = wsLeave.getCell(2, idx + 1);
+            cell.value = txt;
+            cell.font = { name: 'Sarabun', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEA580C' } };
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            cell.border = headerBorder;
+          });
+
+          const lvAgents = [...AGENTS];
+          monthLeaveRecs.forEach(r => { if (r.agent && !lvAgents.includes(r.agent)) lvAgents.push(r.agent); });
+
+          let lvSumVac = 0, lvSumSick = 0, lvSumBus = 0, lvSumTrain = 0, lvSumAll = 0;
+          lvAgents.forEach((ag, idx) => {
+            const recs = monthLeaveRecs.filter(r => r.agent === ag);
+            let vac = 0, sick = 0, bus = 0, train = 0, total = 0;
+            const detailParts = [];
+            recs.forEach(r => {
+              if (r.leaveType === 'ลาพักร้อน') vac += r.dayCount;
+              else if (r.leaveType === 'ลาป่วย') sick += r.dayCount;
+              else if (r.leaveType === 'ลากิจ') bus += r.dayCount;
+              else if (r.leaveType === 'อบรม') train += r.dayCount;
+              total += r.dayCount;
+              detailParts.push(`${r.leaveType}: ${r.datesDisplay} (${r.dayCount} วัน)${r.note ? ' [' + r.note + ']' : ''}`);
+            });
+            lvSumVac += vac; lvSumSick += sick; lvSumBus += bus; lvSumTrain += train; lvSumAll += total;
+
+            const rNum = idx + 3;
+            const rBg = idx % 2 === 0 ? 'FFFFFFFF' : 'FFFFF7ED';
+            wsLeave.getRow(rNum).height = Math.max(24, detailParts.length * 18);
+
+            const vals = [idx + 1, ag, AGENT_NAME_MAP[ag] || ag, vac || '-', sick || '-', bus || '-', train || '-', total || '-', detailParts.join('\n') || 'ไม่มีการลา'];
+            vals.forEach((v, cIdx) => {
+              const cell = wsLeave.getCell(rNum, cIdx + 1);
+              cell.value = v;
+              cell.font = { name: 'Sarabun', size: 10, bold: (cIdx === 1 || (cIdx === 7 && total > 0)), color: { argb: (cIdx === 7 && total > 0) ? 'FFC2410C' : 'FF0F172A' } };
+              cell.border = thinBorder;
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: total > 0 ? 'FFFFF7ED' : rBg } };
+              cell.alignment = { horizontal: (cIdx === 1 || cIdx === 2 || cIdx === 8) ? 'left' : 'center', vertical: 'middle', wrapText: cIdx === 8, indent: (cIdx === 1 || cIdx === 2) ? 1 : 0 };
+            });
+          });
+
+          const totalRowNum = lvAgents.length + 3;
+          wsLeave.getRow(totalRowNum).height = 28;
+          const totalVals = ['', 'รวมทั้งทีม', '', lvSumVac, lvSumSick, lvSumBus, lvSumTrain, lvSumAll, `รวมทั้งหมด ${monthLeaveRecs.length} รายการ (${lvSumAll} วันลา)`];
+          totalVals.forEach((v, cIdx) => {
+            const cell = wsLeave.getCell(totalRowNum, cIdx + 1);
+            cell.value = v;
+            cell.font = { name: 'Sarabun', size: 10.5, bold: true, color: { argb: 'FF9A3412' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFED7AA' } };
+            cell.border = headerBorder;
+            cell.alignment = { horizontal: (cIdx === 1 || cIdx === 8) ? 'left' : 'center', vertical: 'middle' };
           });
 
           // =========================================================
@@ -766,6 +853,16 @@
         });
         const wsSwapFb = XLSX.utils.aoa_to_sheet(swapAoa);
         XLSX.utils.book_append_sheet(wb, wsSwapFb, "ประวัติการสลับเวร");
+
+        // Sheet 5 Fallback: สรุปการลาประจำเดือน
+        const lvFbRecs = (typeof collectMonthLeaveRecords === 'function') ? collectMonthLeaveRecords(yearAD, month) : [];
+        const lvAoa = [[`สรุปภาพรวมการลาประจำเดือน ${monthName} พ.ศ. ${yearTH}`]];
+        lvAoa.push(["ลำดับ", "พนักงาน", "ประเภทการลา", "วันที่ลา", "จำนวน (วัน)", "กะเดิม", "หมายเหตุ"]);
+        lvFbRecs.forEach((r, idx) => {
+          lvAoa.push([idx + 1, `${r.agent} (${r.thName})`, r.leaveType, r.datesDisplay, r.dayCount, `${r.weekLabel} ${r.shiftTime}`, r.note || '-']);
+        });
+        const wsLvFb = XLSX.utils.aoa_to_sheet(lvAoa);
+        XLSX.utils.book_append_sheet(wb, wsLvFb, "สรุปการลาประจำเดือน");
 
         XLSX.writeFile(wb, fileName);
         showToast(`📊 ส่งออกไฟล์ Excel "${fileName}" เรียบร้อยแล้ว`);

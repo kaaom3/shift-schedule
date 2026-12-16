@@ -2502,5 +2502,467 @@
       });
     }
 
+    // =========================================================================
+    // TAB 5: MONTHLY LEAVE SUMMARY (ตารางสรุปภาพรวมการลาประจำเดือน)
+    // =========================================================================
+    function normalizeLeaveType(rawType) {
+      const t = String(rawType || "").trim();
+      if (!t || t.includes("พักร้อน")) return "ลาพักร้อน";
+      if (t.includes("ป่วย")) return "ลาป่วย";
+      if (t.includes("กิจ")) return "ลากิจ";
+      if (t.includes("อบรม") || t.includes("สัมมนา")) return "อบรม";
+      return t;
+    }
+
+    function collectMonthLeaveRecords(yearAD, month) {
+      const leaves = (typeof getMonthLeaves === "function") ? getMonthLeaves(yearAD, month) : {};
+      const key = `${yearAD}-${month}`;
+      const mData = (typeof monthSchedules !== "undefined" && monthSchedules[key]) ? monthSchedules[key] : null;
+      const sched = (mData && mData.schedule) ? mData.schedule : currentSchedule;
+      const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
+
+      const records = [];
+      Object.entries(leaves || {}).forEach(([slotKey, lv]) => {
+        if (!lv) return;
+        const parts = slotKey.split("_");
+        const slotType = parts[0] === "H" ? "HOLIDAY" : "WEEKDAY";
+        let wIdx = -1, cIdx = -1, sIdx = -1, hIdx = -1;
+        let schedAgent = "";
+        let weekLabel = "";
+        let shiftTime = "";
+        let shiftRole = "";
+        let daysArr = [];
+
+        if (slotType === "WEEKDAY") {
+          wIdx = parseInt(parts[1], 10);
+          cIdx = parseInt(parts[2], 10);
+          sIdx = parseInt(parts[3], 10);
+          const week = sched && Array.isArray(sched.weeks) ? sched.weeks[wIdx] : null;
+          const col = (typeof WEEKDAY_COLUMNS !== "undefined" && WEEKDAY_COLUMNS[cIdx]) ? WEEKDAY_COLUMNS[cIdx] : null;
+          schedAgent = (week && week.assignments && week.assignments[cIdx] && week.assignments[cIdx][sIdx]) || "";
+          weekLabel = week ? week.label : `สัปดาห์ที่ ${wIdx + 1}`;
+          shiftTime = (week && week.customTimes && week.customTimes[cIdx] && week.customTimes[cIdx].time) || (col ? col.time : "");
+          shiftRole = col ? col.role : `ช่องที่ ${cIdx + 1}`;
+
+          if (Array.isArray(lv.dates) && lv.dates.length > 0) {
+            daysArr = lv.dates.map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b);
+          } else if (week && typeof getWeekWorkingDays === "function") {
+            daysArr = getWeekWorkingDays(week, yearAD, month, sched);
+          }
+        } else {
+          hIdx = parseInt(parts[1], 10);
+          sIdx = parseInt(parts[2], 10);
+          const hol = sched && Array.isArray(sched.holidays) ? sched.holidays[hIdx] : null;
+          const meta = (typeof HOLIDAY_SHIFT_META !== "undefined" && HOLIDAY_SHIFT_META[sIdx]) ? HOLIDAY_SHIFT_META[sIdx] : null;
+          schedAgent = (hol && hol.shifts && hol.shifts[sIdx]) || "";
+          weekLabel = hol ? `วันหยุด ${hol.dayName}ที่ ${hol.date}` : "วันหยุด";
+          shiftTime = meta ? meta.time : "";
+          shiftRole = meta ? meta.role : `กะวันหยุด ${sIdx + 1}`;
+          if (hol && hol.date) daysArr = [Number(hol.date)];
+        }
+
+        const agent = lv.agent || schedAgent || "ไม่ระบุ";
+        const thName = (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[agent]) ? AGENT_NAME_MAP[agent] : agent;
+        const leaveType = normalizeLeaveType(lv.leaveType);
+        const dayCount = daysArr.length > 0 ? daysArr.length : 1;
+
+        let datesDisplay = "";
+        if (daysArr.length > 0 && typeof formatLeaveDatesLabel === "function") {
+          const exactRange = formatLeaveDatesLabel(daysArr, false, month);
+          datesDisplay = lv.allWeek ? `ทั้งสัปดาห์ (${exactRange})` : exactRange;
+        } else if (typeof getLeaveDatesBadgeText === "function") {
+          datesDisplay = getLeaveDatesBadgeText(lv, mShort) || "-";
+        } else {
+          datesDisplay = lv.datesText || "-";
+        }
+
+        records.push({
+          slotKey,
+          slotType,
+          wIdx,
+          cIdx,
+          sIdx,
+          hIdx,
+          agent,
+          schedAgent,
+          thName,
+          leaveType,
+          note: (lv.note || "").trim(),
+          dates: daysArr,
+          dayCount,
+          datesDisplay,
+          firstDay: daysArr.length > 0 ? daysArr[0] : 99,
+          weekLabel,
+          shiftTime,
+          shiftRole,
+          recordedBy: lv.recordedBy || "",
+          recordedAt: lv.recordedAt || ""
+        });
+      });
+
+      records.sort((a, b) => {
+        if (a.firstDay !== b.firstDay) return a.firstDay - b.firstDay;
+        return a.thName.localeCompare(b.thName, "th");
+      });
+
+      return records;
+    }
+
+    function openLeaveEditFromSummary(slotKey) {
+      const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
+      const month = parseInt(document.getElementById("monthSelect").value, 10);
+      const records = collectMonthLeaveRecords(yearAD, month);
+      const rec = records.find(r => r.slotKey === slotKey);
+      if (!rec) return;
+
+      if (!currentUser) {
+        showToast("🔒 กรุณาเข้าสู่ระบบ (Login) ก่อนแก้ไขหรือยกเลิกการลา");
+        if (typeof openLoginGateModal === "function") openLoginGateModal();
+        return;
+      }
+
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) || (currentUser && currentUser.role === "ADMIN");
+      const isSelf = (typeof isCurrentUserAgent === "function") ? isCurrentUserAgent(rec.agent) : (rec.agent === currentUser.username);
+      if (!isAdmin && !isSelf) {
+        const myName = currentUser.nameTH || currentUser.username;
+        showToast(`⚠️ ท่านสามารถแก้ไขการลาเฉพาะของตนเอง (คุณ${myName}) เท่านั้น`);
+        return;
+      }
+
+      if (rec.slotType === "WEEKDAY" && rec.schedAgent === rec.agent) {
+        openLeaveRecordModal(yearAD, month, "WEEKDAY", rec.wIdx, rec.cIdx, rec.sIdx, rec.agent, rec.weekLabel, `ช่องที่ ${rec.cIdx + 1}`);
+        return;
+      }
+
+      // กรณีสลับเวรภายหลังจนเจ้าของกะในช่องนั้นเปลี่ยนไป
+      if (confirm(`รายการลาของ คุณ${rec.thName} (${rec.leaveType}: ${rec.datesDisplay}) ถูกบันทึกไว้ก่อนมีการสลับกะ\n\nต้องการลบรายการลานี้ออกจากระบบหรือไม่?`)) {
+        setSlotLeave(yearAD, month, slotKey, null);
+        renderAllViews();
+        showToast(`🗑️ ลบรายการลาของคุณ${rec.thName} เรียบร้อยแล้ว`);
+        saveScheduleToCloud(`ยกเลิกการลา: ${rec.agent}`);
+      }
+    }
+
+    function renderLeaveSummaryTab() {
+      const yearSelect = document.getElementById("yearSelect");
+      const monthSelect = document.getElementById("monthSelect");
+      if (!yearSelect || !monthSelect) return;
+
+      const yearAD = parseInt(yearSelect.value, 10);
+      const month = parseInt(monthSelect.value, 10);
+      const yearTH = yearAD + 543;
+      const monthName = (typeof THAI_MONTHS !== "undefined" && THAI_MONTHS[month]) ? THAI_MONTHS[month] : "";
+
+      const monthBadge = document.getElementById("leaveSummaryMonthBadge");
+      if (monthBadge) monthBadge.innerText = `${monthName} ${yearTH}`;
+
+      const records = collectMonthLeaveRecords(yearAD, month);
+
+      // Update Agent Filter Dropdown (preserve current value)
+      const agentFilterEl = document.getElementById("leaveSummaryAgentFilter");
+      if (agentFilterEl) {
+        const prevVal = agentFilterEl.value || "ALL";
+        const allAgentNames = [...(typeof AGENTS !== "undefined" ? AGENTS : [])];
+        records.forEach(r => {
+          if (r.agent && !allAgentNames.includes(r.agent)) allAgentNames.push(r.agent);
+        });
+        let opts = `<option value="ALL">ทุกคนในทีม (${allAgentNames.length} คน)</option>`;
+        allAgentNames.forEach(ag => {
+          const th = (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[ag]) ? ` (${AGENT_NAME_MAP[ag]})` : "";
+          opts += `<option value="${escapeHtml(ag)}">${escapeHtml(ag)}${escapeHtml(th)}</option>`;
+        });
+        agentFilterEl.innerHTML = opts;
+        agentFilterEl.value = (prevVal === "ALL" || allAgentNames.includes(prevVal)) ? prevVal : "ALL";
+      }
+
+      // 1. Compute full-month KPI Stats
+      const typeTotals = {
+        "ลาพักร้อน": { days: 0, people: new Set() },
+        "ลาป่วย": { days: 0, people: new Set() },
+        "ลากิจ": { days: 0, people: new Set() },
+        "อบรม": { days: 0, people: new Set() }
+      };
+      const allLeavePeople = new Set();
+      let grandTotalDays = 0;
+
+      records.forEach(r => {
+        grandTotalDays += r.dayCount;
+        allLeavePeople.add(r.agent);
+        if (typeTotals[r.leaveType]) {
+          typeTotals[r.leaveType].days += r.dayCount;
+          typeTotals[r.leaveType].people.add(r.agent);
+        }
+      });
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+      setTxt("leaveTabBadge", grandTotalDays);
+      setTxt("statLeaveTotalDays", grandTotalDays);
+      setTxt("statLeaveTotalPeople", `${allLeavePeople.size} คน • ${records.length} รายการ`);
+      setTxt("statLeaveVacationDays", typeTotals["ลาพักร้อน"].days);
+      setTxt("statLeaveVacationPeople", `${typeTotals["ลาพักร้อน"].people.size} คน`);
+      setTxt("statLeaveSickDays", typeTotals["ลาป่วย"].days);
+      setTxt("statLeaveSickPeople", `${typeTotals["ลาป่วย"].people.size} คน`);
+      setTxt("statLeaveBusinessDays", typeTotals["ลากิจ"].days);
+      setTxt("statLeaveBusinessPeople", `${typeTotals["ลากิจ"].people.size} คน`);
+      setTxt("statLeaveTrainingDays", typeTotals["อบรม"].days);
+      setTxt("statLeaveTrainingPeople", `${typeTotals["อบรม"].people.size} คน`);
+
+      // 2. Apply Filters
+      const typeFilter = (document.getElementById("leaveSummaryTypeFilter") && document.getElementById("leaveSummaryTypeFilter").value) || "ALL";
+      const agentFilter = (agentFilterEl && agentFilterEl.value) || "ALL";
+      const showAllAgents = Boolean(document.getElementById("leaveSummaryShowAllAgents") && document.getElementById("leaveSummaryShowAllAgents").checked);
+
+      const filteredRecords = records.filter(r => {
+        if (typeFilter !== "ALL" && r.leaveType !== typeFilter) return false;
+        if (agentFilter !== "ALL" && r.agent !== agentFilter) return false;
+        return true;
+      });
+
+      // 3. Build Per-Agent Overview Table
+      const overviewBody = document.getElementById("leaveOverviewBody");
+      const overviewFoot = document.getElementById("leaveOverviewFoot");
+      if (overviewBody && overviewFoot) {
+        const agentOrder = [...(typeof AGENTS !== "undefined" ? AGENTS : [])];
+        filteredRecords.forEach(r => {
+          if (r.agent && !agentOrder.includes(r.agent)) agentOrder.push(r.agent);
+        });
+
+        const byAgent = {};
+        agentOrder.forEach((ag, idx) => {
+          byAgent[ag] = {
+            agent: ag,
+            thName: (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[ag]) ? AGENT_NAME_MAP[ag] : ag,
+            orderIdx: idx,
+            vacation: 0,
+            sick: 0,
+            business: 0,
+            training: 0,
+            other: 0,
+            total: 0,
+            items: []
+          };
+        });
+
+        filteredRecords.forEach(r => {
+          const row = byAgent[r.agent];
+          if (!row) return;
+          if (r.leaveType === "ลาพักร้อน") row.vacation += r.dayCount;
+          else if (r.leaveType === "ลาป่วย") row.sick += r.dayCount;
+          else if (r.leaveType === "ลากิจ") row.business += r.dayCount;
+          else if (r.leaveType === "อบรม") row.training += r.dayCount;
+          else row.other += r.dayCount;
+          row.total += r.dayCount;
+          row.items.push(r);
+        });
+
+        let rows = Object.values(byAgent);
+        if (agentFilter !== "ALL") {
+          rows = rows.filter(r => r.agent === agentFilter);
+        } else if (!showAllAgents) {
+          rows = rows.filter(r => r.total > 0);
+        }
+
+        rows.sort((a, b) => {
+          if (b.total !== a.total) return b.total - a.total;
+          return a.orderIdx - b.orderIdx;
+        });
+
+        const renderCountCell = (val, cls) => {
+          if (!val || val === 0) return `<span class="leave-count-zero">-</span>`;
+          return `<span class="leave-count-pill ${cls}">${val}</span>`;
+        };
+
+        if (rows.length === 0) {
+          overviewBody.innerHTML = `
+            <tr>
+              <td colspan="8" class="leave-empty-state">
+                ✨ ไม่พบข้อมูลการลาในเดือน ${escapeHtml(monthName)} ${yearTH} ตามเงื่อนไขที่เลือก
+                <div style="margin-top:8px;">
+                  <button class="btn btn-outline btn-sm" onclick="openDirectLeaveModal()" style="color:#c2410c; border-color:#fdba74; background:#fff7ed; font-weight:700;">
+                    ➕ แจ้งลงลาในเดือนนี้
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+          overviewFoot.innerHTML = "";
+        } else {
+          let sumVac = 0, sumSick = 0, sumBus = 0, sumTrain = 0, sumTotal = 0;
+          overviewBody.innerHTML = rows.map((row, idx) => {
+            sumVac += row.vacation;
+            sumSick += row.sick;
+            sumBus += row.business;
+            sumTrain += row.training;
+            sumTotal += row.total;
+
+            const detailsHtml = row.items.length > 0
+              ? `<div class="leave-detail-tags">` + row.items.map(it => {
+                  const icon = getLeaveIcon(it.leaveType);
+                  const lClass = getLeaveClass(it.leaveType);
+                  const noteHtml = it.note ? ` <span class="leave-detail-note">(${escapeHtml(it.note)})</span>` : "";
+                  const safeKey = it.slotKey.replace(/'/g, "\\'");
+                  return `<span class="leave-detail-item-chip leave-chip leave-${lClass}" onclick="openLeaveEditFromSummary('${safeKey}')" title="คลิกเพื่อแก้ไขหรือยกเลิกการลา (${escapeHtml(it.weekLabel)})">
+                    ${icon} ${escapeHtml(it.leaveType)} • ${escapeHtml(it.datesDisplay)} [${it.dayCount} วัน]${noteHtml}
+                  </span>`;
+                }).join("") + `</div>`
+              : `<span style="color:#94a3b8; font-size:11.5px;">🟢 ปฏิบัติงานปกติ (ไม่มีการลา)</span>`;
+
+            return `
+              <tr>
+                <td style="font-weight:700; color:var(--muted);">${idx + 1}</td>
+                <td style="text-align:left;">
+                  <div style="font-weight:700; color:#0f172a;">คุณ${escapeHtml(row.thName)}</div>
+                  <div style="font-size:11px; color:#64748b;">${escapeHtml(row.agent)}</div>
+                </td>
+                <td>${renderCountCell(row.vacation, "leave-count-vacation")}</td>
+                <td>${renderCountCell(row.sick, "leave-count-sick")}</td>
+                <td>${renderCountCell(row.business, "leave-count-business")}</td>
+                <td>${renderCountCell(row.training, "leave-count-training")}</td>
+                <td>${renderCountCell(row.total, "leave-count-total")}</td>
+                <td style="text-align:left;">${detailsHtml}</td>
+              </tr>`;
+          }).join("");
+
+          const leavePeopleInRows = rows.filter(r => r.total > 0).length;
+          overviewFoot.innerHTML = `
+            <tr>
+              <td colspan="2" style="text-align:left; padding-left:12px !important;">
+                รวมทั้งหมด (${leavePeopleInRows} คนที่มีการลา${showAllAgents ? ` / แสดง ${rows.length} คน` : ""})
+              </td>
+              <td>${sumVac > 0 ? `<span class="leave-count-pill leave-count-vacation">${sumVac}</span>` : "-"}</td>
+              <td>${sumSick > 0 ? `<span class="leave-count-pill leave-count-sick">${sumSick}</span>` : "-"}</td>
+              <td>${sumBus > 0 ? `<span class="leave-count-pill leave-count-business">${sumBus}</span>` : "-"}</td>
+              <td>${sumTrain > 0 ? `<span class="leave-count-pill leave-count-training">${sumTrain}</span>` : "-"}</td>
+              <td><span class="leave-count-pill leave-count-total">${sumTotal}</span></td>
+              <td style="text-align:left; font-size:11.5px; color:#475569; font-weight:600;">
+                รวม ${filteredRecords.length} รายการ (${sumTotal} วันลา)
+              </td>
+            </tr>`;
+        }
+      }
+
+      // 4. Build Chronological Leave Detail Log Table
+      const detailBody = document.getElementById("leaveDetailLogBody");
+      const countBadge = document.getElementById("leaveLogCountBadge");
+      if (countBadge) countBadge.innerText = `${filteredRecords.length} รายการ`;
+
+      if (detailBody) {
+        if (filteredRecords.length === 0) {
+          detailBody.innerHTML = `
+            <tr>
+              <td colspan="8" class="leave-empty-state">
+                ✨ ไม่มีรายการบันทึกการลาในช่วงเวลานี้
+              </td>
+            </tr>`;
+        } else {
+          detailBody.innerHTML = filteredRecords.map((rec, idx) => {
+            const icon = getLeaveIcon(rec.leaveType);
+            const lClass = getLeaveClass(rec.leaveType);
+            const safeKey = rec.slotKey.replace(/'/g, "\\'");
+            const shiftInfo = [rec.shiftTime, rec.shiftRole].filter(Boolean).join(" • ");
+            return `
+              <tr>
+                <td style="font-weight:700; color:var(--muted);">${idx + 1}</td>
+                <td style="font-weight:700; color:#0f172a; white-space:nowrap;">${escapeHtml(rec.datesDisplay)}</td>
+                <td><span class="leave-count-pill leave-count-total">${rec.dayCount} วัน</span></td>
+                <td style="text-align:left;">
+                  <div style="font-weight:700; color:#0f172a;">คุณ${escapeHtml(rec.thName)}</div>
+                  <div style="font-size:11px; color:#64748b;">${escapeHtml(rec.agent)}</div>
+                </td>
+                <td>
+                  <span class="leave-chip leave-${lClass}" style="font-size:11px; padding:2px 8px; cursor:default;">
+                    ${icon} ${escapeHtml(rec.leaveType)}
+                  </span>
+                </td>
+                <td style="text-align:left;">
+                  <div style="font-weight:600; color:#334155; font-size:11.5px;">${escapeHtml(rec.weekLabel)}</div>
+                  <div style="font-size:11px; color:#64748b;">${escapeHtml(shiftInfo || "-")}</div>
+                </td>
+                <td style="text-align:left; color:${rec.note ? '#0f172a' : '#94a3b8'};">
+                  ${rec.note ? escapeHtml(rec.note) : "-"}
+                </td>
+                <td class="no-print">
+                  <button class="btn btn-outline btn-sm" onclick="openLeaveEditFromSummary('${safeKey}')" style="padding:3px 8px; font-size:11px; color:#c2410c; border-color:#fdba74;">
+                    ✏️ แก้ไข
+                  </button>
+                </td>
+              </tr>`;
+          }).join("");
+        }
+      }
+    }
+
+    function copyMonthlyLeaveSummaryLine() {
+      const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
+      const month = parseInt(document.getElementById("monthSelect").value, 10);
+      const yearTH = yearAD + 543;
+      const monthName = (typeof THAI_MONTHS !== "undefined" && THAI_MONTHS[month]) ? THAI_MONTHS[month] : "";
+
+      const records = collectMonthLeaveRecords(yearAD, month);
+      if (records.length === 0) {
+        showToast(`ℹ️ ยังไม่มีรายการลาในเดือน ${monthName} ${yearTH}`);
+        return;
+      }
+
+      const byType = {};
+      const byAgent = {};
+      let totalDays = 0;
+
+      records.forEach(r => {
+        totalDays += r.dayCount;
+        byType[r.leaveType] = (byType[r.leaveType] || 0) + r.dayCount;
+        if (!byAgent[r.agent]) {
+          byAgent[r.agent] = { agent: r.agent, thName: r.thName, total: 0, items: [] };
+        }
+        byAgent[r.agent].total += r.dayCount;
+        byAgent[r.agent].items.push(r);
+      });
+
+      const agentList = Object.values(byAgent).sort((a, b) => b.total - a.total || a.thName.localeCompare(b.thName, "th"));
+      const typeSummaryStr = Object.entries(byType).map(([t, d]) => `${t} ${d} วัน`).join(", ");
+
+      let text = `📋 สรุปภาพรวมการลาประจำเดือน ${monthName} ${yearTH}\n`;
+      text += `รวมทั้งหมด: ${agentList.length} คน • ${totalDays} วัน (${typeSummaryStr})\n`;
+      text += `--------------------------------\n`;
+
+      agentList.forEach((ag, idx) => {
+        text += `${idx + 1}. คุณ${ag.thName} (${ag.agent}) — รวม ${ag.total} วัน\n`;
+        ag.items.forEach(it => {
+          const notePart = it.note ? ` [${it.note}]` : "";
+          text += `   • ${getLeaveIcon(it.leaveType)} ${it.leaveType}: ${it.datesDisplay} (${it.dayCount} วัน)${notePart}\n`;
+        });
+      });
+
+      const copyFallback = (str) => {
+        const ta = document.createElement("textarea");
+        ta.value = str;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(`✅ คัดลอกสรุปการลาเดือน ${monthName} ${yearTH} เรียบร้อยแล้ว`);
+        }).catch(() => {
+          copyFallback(text);
+          showToast(`✅ คัดลอกสรุปการลาเดือน ${monthName} ${yearTH} เรียบร้อยแล้ว`);
+        });
+      } else {
+        copyFallback(text);
+        showToast(`✅ คัดลอกสรุปการลาเดือน ${monthName} ${yearTH} เรียบร้อยแล้ว`);
+      }
+    }
+
+    if (typeof window !== "undefined") {
+      window.collectMonthLeaveRecords = collectMonthLeaveRecords;
+      window.renderLeaveSummaryTab = renderLeaveSummaryTab;
+      window.openLeaveEditFromSummary = openLeaveEditFromSummary;
+      window.copyMonthlyLeaveSummaryLine = copyMonthlyLeaveSummaryLine;
+    }
+
     // TAB 4: AGENTS MANAGER
 

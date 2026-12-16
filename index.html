@@ -99,11 +99,14 @@
         <button class="tab-btn" id="tabBtnHourly" onclick="switchTab('hourlyTab', this); renderHourlyHeadcountTable();">
           ⏱️ 4. เช็คจำนวนคนแต่ละช่วงเวลา (Hourly Headcount)
         </button>
+        <button class="tab-btn" id="tabBtnLeaveSummary" onclick="switchTab('leaveSummaryTab', this); renderLeaveSummaryTab();">
+          🏖️ 5. สรุปการลาประจำเดือน (<span id="leaveTabBadge">0</span> วัน)
+        </button>
         <button class="tab-btn admin-only" id="tabBtnMatrix" onclick="switchTab('matrixTab', this)" style="display: none !important;">
           ⚖️ 5. ตรวจสอบโควตา & กะ Call (Matrix Check)
         </button>
         <button class="tab-btn admin-only" id="tabBtnAgents" onclick="switchTab('agentsTab', this)">
-          👥 5. จัดการรายชื่อทีม (<span id="agentCountBadge">20</span> คน)
+          👥 6. จัดการรายชื่อทีม (<span id="agentCountBadge">20</span> คน)
         </button>
       </div>
 
@@ -673,6 +676,150 @@
               <li><strong>Monitor Self Service:</strong> ประจำการ 2 คน ดูแลระบบบริการตนเองของลูกค้า</li>
               <li><strong>Confirm Outstanding Log & Follow SR:</strong> ประจำการ 2 คน และ 1 คน ติดตามงาน Change และความคืบหน้าระบบ KInfra</li>
             </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ตารางสรุปภาพรวมการลาประจำเดือน (Monthly Leave Summary) -->
+    <section id="leaveSummaryTab" class="panel">
+      <!-- Top Leave KPI Statistics Cards -->
+      <div class="leave-stat-grid" id="leaveStatGrid">
+        <div class="leave-stat-card leave-stat-total">
+          <div class="leave-stat-icon">📊</div>
+          <div class="leave-stat-info">
+            <div class="leave-stat-label">รวมวันลาทั้งเดือน</div>
+            <div class="leave-stat-value"><span id="statLeaveTotalDays">0</span> วัน</div>
+            <div class="leave-stat-sub" id="statLeaveTotalPeople">0 คน • 0 รายการ</div>
+          </div>
+        </div>
+        <div class="leave-stat-card leave-stat-vacation">
+          <div class="leave-stat-icon">🏖️</div>
+          <div class="leave-stat-info">
+            <div class="leave-stat-label">ลาพักร้อน</div>
+            <div class="leave-stat-value"><span id="statLeaveVacationDays">0</span> วัน</div>
+            <div class="leave-stat-sub" id="statLeaveVacationPeople">0 คน</div>
+          </div>
+        </div>
+        <div class="leave-stat-card leave-stat-sick">
+          <div class="leave-stat-icon">🤒</div>
+          <div class="leave-stat-info">
+            <div class="leave-stat-label">ลาป่วย</div>
+            <div class="leave-stat-value"><span id="statLeaveSickDays">0</span> วัน</div>
+            <div class="leave-stat-sub" id="statLeaveSickPeople">0 คน</div>
+          </div>
+        </div>
+        <div class="leave-stat-card leave-stat-business">
+          <div class="leave-stat-icon">💼</div>
+          <div class="leave-stat-info">
+            <div class="leave-stat-label">ลากิจ</div>
+            <div class="leave-stat-value"><span id="statLeaveBusinessDays">0</span> วัน</div>
+            <div class="leave-stat-sub" id="statLeaveBusinessPeople">0 คน</div>
+          </div>
+        </div>
+        <div class="leave-stat-card leave-stat-training">
+          <div class="leave-stat-icon">📚</div>
+          <div class="leave-stat-info">
+            <div class="leave-stat-label">อบรม / สัมมนา</div>
+            <div class="leave-stat-value"><span id="statLeaveTrainingDays">0</span> วัน</div>
+            <div class="leave-stat-sub" id="statLeaveTrainingPeople">0 คน</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 1: ตารางสรุปภาพรวมการลารายบุคคล (แยกตามประเภท) -->
+      <div class="card">
+        <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+          <div class="card-title">
+            <span>📋 ตารางสรุปภาพรวมการลารายบุคคล (Monthly Leave Overview)</span>
+            <span class="badge badge-hol" id="leaveSummaryMonthBadge">ธันวาคม 2569</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-outline btn-sm" onclick="copyMonthlyLeaveSummaryLine()" style="color:#15803d; border-color:#86efac; background:#f0fdf4; font-weight:700;" title="คัดลอกสรุปการลาประจำเดือนสำหรับส่งใน LINE">
+              📋 คัดลอกสรุปส่ง LINE
+            </button>
+            <button class="btn btn-outline btn-sm" onclick="exportToExcel()" style="color:#0369a1; border-color:#7dd3fc; background:#f0f9ff; font-weight:700;" title="ส่งออกไฟล์ Excel พร้อมชีตสรุปการลา">
+              📥 ส่งออก Excel
+            </button>
+            <button class="btn btn-outline btn-sm" onclick="openDirectLeaveModal()" style="color:#c2410c; border-color:#fdba74; background:#fff7ed; font-weight:700;">
+              ➕ แจ้งลงลา
+            </button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <!-- Filter Bar -->
+          <div class="leave-filter-bar no-print">
+            <div class="leave-filter-group">
+              <label for="leaveSummaryTypeFilter">ประเภทการลา:</label>
+              <select id="leaveSummaryTypeFilter" onchange="renderLeaveSummaryTab()">
+                <option value="ALL">ทุกประเภทการลา</option>
+                <option value="ลาพักร้อน">🏖️ ลาพักร้อน</option>
+                <option value="ลาป่วย">🤒 ลาป่วย</option>
+                <option value="ลากิจ">💼 ลากิจ</option>
+                <option value="อบรม">📚 อบรม / สัมมนา</option>
+              </select>
+            </div>
+            <div class="leave-filter-group">
+              <label for="leaveSummaryAgentFilter">พนักงาน:</label>
+              <select id="leaveSummaryAgentFilter" onchange="renderLeaveSummaryTab()">
+                <option value="ALL">ทุกคนในทีม</option>
+              </select>
+            </div>
+            <label class="leave-toggle-label">
+              <input type="checkbox" id="leaveSummaryShowAllAgents" onchange="renderLeaveSummaryTab()">
+              <span>แสดงพนักงานที่ไม่มีการลาด้วย (ครบทุกคน)</span>
+            </label>
+          </div>
+
+          <!-- Overview By Agent Table -->
+          <div class="table-responsive">
+            <table class="roster-table leave-summary-table" id="leaveOverviewTable">
+              <thead>
+                <tr>
+                  <th style="width: 44px;">#</th>
+                  <th style="text-align: left; min-width: 170px;">ชื่อพนักงาน (Agent)</th>
+                  <th style="width: 90px;">🏖️ พักร้อน<br><span style="font-size:10px; font-weight:normal; color:#fde047;">(วัน)</span></th>
+                  <th style="width: 85px;">🤒 ลาป่วย<br><span style="font-size:10px; font-weight:normal; color:#fde047;">(วัน)</span></th>
+                  <th style="width: 85px;">💼 ลากิจ<br><span style="font-size:10px; font-weight:normal; color:#fde047;">(วัน)</span></th>
+                  <th style="width: 85px;">📚 อบรม<br><span style="font-size:10px; font-weight:normal; color:#fde047;">(วัน)</span></th>
+                  <th style="width: 90px;">รวมทั้งหมด<br><span style="font-size:10px; font-weight:normal; color:#fde047;">(วัน)</span></th>
+                  <th style="text-align: left; min-width: 280px;">รายละเอียดวันที่ลา &amp; หมายเหตุ (คลิกที่ป้ายเพื่อแก้ไข)</th>
+                </tr>
+              </thead>
+              <tbody id="leaveOverviewBody"></tbody>
+              <tfoot id="leaveOverviewFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: ตารางรายละเอียดรายการลาทั้งหมด (เรียงตามวันที่) -->
+      <div class="card">
+        <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+          <div class="card-title">
+            <span>📅 รายละเอียดรายการลาเรียงตามวันที่ (Leave Log by Date)</span>
+            <span class="badge badge-spec" id="leaveLogCountBadge">0 รายการ</span>
+          </div>
+          <span style="font-size: 12px; color: var(--muted);">💡 เรียงตามวันที่เริ่มต้นลาจากต้นเดือนไปท้ายเดือน</span>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="roster-table leave-summary-table" id="leaveDetailLogTable">
+              <thead>
+                <tr>
+                  <th style="width: 44px;">#</th>
+                  <th style="min-width: 125px;">วันที่ลา</th>
+                  <th style="width: 72px;">จำนวน</th>
+                  <th style="text-align: left; min-width: 165px;">พนักงาน</th>
+                  <th style="width: 115px;">ประเภทการลา</th>
+                  <th style="text-align: left; min-width: 175px;">กะ / หน้าที่เดิม</th>
+                  <th style="text-align: left; min-width: 190px;">หมายเหตุ / ผู้เข้าแทน</th>
+                  <th class="no-print" style="width: 78px;">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="leaveDetailLogBody"></tbody>
+            </table>
           </div>
         </div>
       </div>

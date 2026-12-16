@@ -67,6 +67,15 @@
         statCurEl.innerText = (swapHistory || []).length;
       }
 
+      // Update monthly leave badge count (total leave days in month)
+      const leaveBadge = document.getElementById("leaveTabBadge");
+      if (leaveBadge && typeof collectMonthLeaveRecords === "function") {
+        const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
+        const recs = collectMonthLeaveRecords(yearAD, month);
+        const totalLeaveDays = recs.reduce((sum, r) => sum + (r.dayCount || 0), 0);
+        leaveBadge.innerText = totalLeaveDays;
+      }
+
       // Update schedule mode badges and indicators
       const typeBadge = document.getElementById("scheduleTypeBadge");
       const holTypeBadge = document.getElementById("holScheduleTypeBadge");
