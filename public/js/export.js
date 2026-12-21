@@ -1061,7 +1061,7 @@
             { col: 6, span: 2, label: 'ลากิจ', bg: 'FFFFC000', fg: 'FF111827' },
             { col: 8, span: 2, label: 'ลาป่วย', bg: 'FFF43F5E', fg: 'FFFFFFFF' },
             { col: 10, span: 2, label: 'อบรม', bg: 'FF06B6D4', fg: 'FFFFFFFF' },
-            { col: 12, span: 2, label: 'ห้ามลา (ลาป่วยได้)', bg: 'FFA6A6A6', fg: 'FFFFFFFF' }
+            { col: 12, span: 2, label: 'ห้ามลา', bg: 'FFA6A6A6', fg: 'FFFFFFFF' }
           ].forEach(item => {
             if (item.span && item.col + item.span - 1 <= totalCols) {
               wsLeave.mergeCells(2, item.col, 2, item.col + item.span - 1);
