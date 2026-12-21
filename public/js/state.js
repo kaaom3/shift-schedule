@@ -580,6 +580,23 @@
       }
     }
 
+    function getMonthNoLeaveDays(yearAD, month) {
+      const key = `${yearAD}-${month}`;
+      if (!monthSchedules[key]) return [];
+      if (!Array.isArray(monthSchedules[key].noLeaveDays)) {
+        monthSchedules[key].noLeaveDays = [];
+      }
+      return monthSchedules[key].noLeaveDays;
+    }
+
+    function setMonthNoLeaveDays(yearAD, month, daysArr) {
+      const key = `${yearAD}-${month}`;
+      if (!monthSchedules[key]) return;
+      monthSchedules[key].noLeaveDays = Array.from(
+        new Set((daysArr || []).map(Number).filter(n => !isNaN(n) && n >= 1 && n <= 31))
+      ).sort((a, b) => a - b);
+    }
+
     function getWeekWorkingDays(w, yearAD, month, sched) {
       const holidayDates = new Set();
       if (sched && Array.isArray(sched.holidays)) {

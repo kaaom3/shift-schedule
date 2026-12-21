@@ -421,6 +421,7 @@
       if (monthSchedules[key]) {
         if (!monthSchedules[key].leaves) monthSchedules[key].leaves = {};
         if (!monthSchedules[key].dailySwaps) monthSchedules[key].dailySwaps = [];
+        if (!Array.isArray(monthSchedules[key].noLeaveDays)) monthSchedules[key].noLeaveDays = [];
 
         // Self-heal: If historical schedule has more weeks than saved schedule (e.g. Week 5 restored)
         if (HISTORICAL_SCHEDULES[key]) {
@@ -576,11 +577,15 @@
 
       // Auto-save current month schedule to monthSchedules before switching
       if (currentlyLoadedMonthKey && currentSchedule && currentSchedule.weeks && currentSchedule.weeks.length > 0) {
+        const prevEntry = monthSchedules[currentlyLoadedMonthKey] || {};
         monthSchedules[currentlyLoadedMonthKey] = {
+          ...prevEntry,
           schedule: currentSchedule,
           originalSchedule: originalSchedule,
           swapHistory: swapHistory,
-          leaves: (monthSchedules[currentlyLoadedMonthKey] && monthSchedules[currentlyLoadedMonthKey].leaves) || {}
+          leaves: prevEntry.leaves || {},
+          dailySwaps: prevEntry.dailySwaps || [],
+          noLeaveDays: Array.isArray(prevEntry.noLeaveDays) ? prevEntry.noLeaveDays : []
         };
       }
 
@@ -622,12 +627,15 @@
       isViewingOriginal = false;
 
       const nextKey = `${nextYearAD}-${nextMonth}`;
+      const prevNextEntry = monthSchedules[nextKey] || {};
       monthSchedules[nextKey] = {
+        ...prevNextEntry,
         schedule: currentSchedule,
         originalSchedule: originalSchedule,
         swapHistory: [],
-        leaves: (monthSchedules[nextKey] && monthSchedules[nextKey].leaves) || {},
-        dailySwaps: (monthSchedules[nextKey] && monthSchedules[nextKey].dailySwaps) || []
+        leaves: prevNextEntry.leaves || {},
+        dailySwaps: prevNextEntry.dailySwaps || [],
+        noLeaveDays: Array.isArray(prevNextEntry.noLeaveDays) ? prevNextEntry.noLeaveDays : []
       };
       currentlyLoadedMonthKey = nextKey;
 

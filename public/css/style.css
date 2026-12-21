@@ -2665,3 +2665,408 @@
     margin-left: 0;
   }
 }
+
+/* =========================================================
+   MONTHLY LEAVE CALENDAR MATRIX (1-31 EXCEL-STYLE GRID)
+   ========================================================= */
+.leave-cal-card {
+  overflow: hidden;
+  border: 1px solid #d6d3c8;
+}
+
+.leave-cal-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 14px 16px 10px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.leave-cal-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.leave-cal-main-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: #5c2416;
+  letter-spacing: -0.2px;
+  line-height: 1.25;
+}
+
+.leave-cal-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #f5f5ef;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #e5e5dc;
+}
+
+.leave-cal-legend-title {
+  background: #d8e4bc;
+  color: #1f2937;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 4px;
+}
+
+.leave-cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.leave-cal-swatch {
+  display: inline-block;
+  width: 24px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.swatch-holiday  { background: #d9654f; }
+.swatch-vacation { background: #00b050; }
+.swatch-business { background: #ffc000; }
+.swatch-sick     { background: #f43f5e; }
+.swatch-training { background: #06b6d4; }
+.swatch-noleave  { background: #a6a6a6; }
+
+.leave-cal-right-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.leave-cal-holidays-list {
+  font-size: 12px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.45;
+  text-align: left;
+  background: #fafaf7;
+  border: 1px solid #e7e5e4;
+  border-radius: 6px;
+  padding: 6px 12px;
+  min-width: 230px;
+}
+
+.leave-cal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.leave-cal-hint-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #475569;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+}
+
+.leave-cal-scroll {
+  overflow-x: auto;
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+}
+
+.leave-cal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: #ffffff;
+  table-layout: fixed;
+  min-width: 1040px;
+}
+
+.leave-cal-table th,
+.leave-cal-table td {
+  border: 1px solid #cbd5e1;
+  text-align: center;
+  vertical-align: middle;
+  padding: 3px 2px;
+  height: 26px;
+  box-sizing: border-box;
+}
+
+/* Sticky Name Column */
+.leave-cal-table .lc-sticky-name {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  width: 175px;
+  min-width: 175px;
+  max-width: 175px;
+  text-align: left;
+  padding: 3px 8px;
+  background: #ffffff;
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.06);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Top Banner Row (Month | วันที่ที่ขาดงาน | Year) */
+.leave-cal-table thead tr.lc-banner-row th {
+  background: #eeece1;
+  color: #5c2416;
+  font-weight: 800;
+  font-size: 14px;
+  height: 32px;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.leave-cal-table thead tr.lc-banner-row th.lc-sticky-name {
+  background: #eeece1;
+  text-align: center;
+  z-index: 6;
+}
+
+/* Day-of-week Row */
+.leave-cal-table thead tr.lc-dow-row th {
+  background: #fafaf5;
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 700;
+  height: 22px;
+  padding: 2px 1px;
+}
+
+.leave-cal-table thead tr.lc-dow-row th.lc-sticky-name {
+  background: #fafaf5;
+  z-index: 6;
+}
+
+.leave-cal-table thead tr.lc-dow-row th.lc-th-holiday {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+/* Date Number Row */
+.leave-cal-table thead tr.lc-date-row th {
+  background: #eeece1;
+  color: #111827;
+  font-size: 12px;
+  font-weight: 800;
+  height: 25px;
+  border-bottom: 2px solid #475569;
+}
+
+.leave-cal-table thead tr.lc-date-row th.lc-sticky-name {
+  background: #eeece1;
+  text-align: left;
+  padding-left: 10px;
+  z-index: 6;
+}
+
+.leave-cal-table thead tr.lc-date-row th.lc-date-admin-toggle {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.leave-cal-table thead tr.lc-date-row th.lc-date-admin-toggle:hover {
+  background: #d1d5db;
+  color: #000000;
+}
+
+.leave-cal-table thead tr.lc-date-row th.lc-th-noleave {
+  background: #9ca3af !important;
+  color: #ffffff !important;
+}
+
+/* Body Cells */
+.leave-cal-table tbody tr:hover td.lc-cell-empty {
+  background: #f1f5f9;
+}
+
+.leave-cal-table tbody td.lc-name-cell {
+  font-weight: 700;
+  color: #111827;
+  font-size: 11.5px;
+}
+
+.leave-cal-table tbody td.lc-name-cell .lc-name-en {
+  font-weight: 500;
+  color: #64748b;
+  font-size: 10px;
+  margin-left: 3px;
+}
+
+.leave-cal-table tbody td.lc-name-cell.lc-name-highlighted {
+  background: #ffff00 !important;
+  color: #111827 !important;
+}
+
+.leave-cal-table tbody td.lc-cell-holiday {
+  background: #d9654f;
+  border-color: #c85843;
+}
+
+.leave-cal-table tbody td.lc-cell-noleave {
+  background: #a6a6a6;
+  border-color: #8f8f8f;
+  cursor: not-allowed;
+}
+
+.leave-cal-table tbody td.lc-cell-empty {
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.leave-cal-table tbody td.lc-cell-empty:hover {
+  background: #e0f2fe !important;
+}
+
+/* Colored Leave Cells */
+.leave-cal-table tbody td.lc-cell-leave {
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+  transition: filter 0.12s ease, transform 0.12s ease;
+}
+
+.leave-cal-table tbody td.lc-cell-leave:hover {
+  filter: brightness(0.92);
+  outline: 2px solid #0f172a;
+  outline-offset: -2px;
+  position: relative;
+  z-index: 3;
+}
+
+.lc-cell-vacation {
+  background: #00b050 !important;
+  color: #052e16 !important;
+  border-color: #047857 !important;
+}
+
+.lc-cell-business {
+  background: #ffc000 !important;
+  color: #111827 !important;
+  border-color: #d97706 !important;
+}
+
+.lc-cell-sick {
+  background: #f43f5e !important;
+  color: #ffffff !important;
+  border-color: #be123c !important;
+}
+
+.lc-cell-training {
+  background: #06b6d4 !important;
+  color: #ffffff !important;
+  border-color: #0e7490 !important;
+}
+
+.lc-cell-other {
+  background: #8b5cf6 !important;
+  color: #ffffff !important;
+  border-color: #6d28d9 !important;
+}
+
+/* Total Column with Excel-style horizontal Data Bar */
+.leave-cal-table .lc-total-col {
+  width: 74px;
+  min-width: 74px;
+  max-width: 74px;
+  position: relative;
+  font-weight: 800;
+  color: #111827;
+  padding: 0 !important;
+  background: #ffffff;
+}
+
+.lc-databar-wrap {
+  position: relative;
+  width: 100%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lc-databar-fill {
+  position: absolute;
+  left: 2px;
+  top: 3px;
+  bottom: 3px;
+  background: linear-gradient(90deg, #b8b28a 0%, #edeadd 100%);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.lc-databar-val {
+  position: relative;
+  z-index: 1;
+  font-weight: 800;
+  font-size: 12px;
+  color: #111827;
+}
+
+/* Footer Summary Row (ผลรวม) */
+.leave-cal-table tfoot tr.lc-foot-row td {
+  background: #f8fafc;
+  color: #111827;
+  font-weight: 800;
+  font-size: 12px;
+  height: 30px;
+  border-top: 2px solid #475569;
+}
+
+.leave-cal-table tfoot tr.lc-foot-row td.lc-sticky-name {
+  background: #8faadc;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding-left: 10px;
+  z-index: 5;
+}
+
+.leave-cal-table tfoot tr.lc-foot-row td.lc-foot-has-leave {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+.leave-cal-table tfoot tr.lc-foot-row td.lc-foot-high-leave {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.leave-cal-table tfoot tr.lc-foot-row td.lc-total-col {
+  background: #eef2ff;
+  color: #1e3a8a;
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .leave-cal-main-title {
+    font-size: 17px;
+  }
+  .leave-cal-right-block {
+    align-items: flex-start;
+    width: 100%;
+  }
+  .leave-cal-holidays-list {
+    width: 100%;
+  }
+}

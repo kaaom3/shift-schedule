@@ -94,6 +94,7 @@
       if (typeof updateMonthSelectorPermissions === "function") updateMonthSelectorPermissions();
       renderMasterWeekdayTable();
       renderMasterHolidayTable();
+      if (typeof renderLeaveSummaryTab === "function") renderLeaveSummaryTab();
     }
 
     function openChangePinModal() {
@@ -408,6 +409,17 @@
       if (selectedDays.length === 0) {
         showToast("⚠️ กรุณาเลือกวันที่ต้องการลาอย่างน้อย 1 วัน (หรือกด 'ล้างสถานะการลา' หากต้องการยกเลิก)");
         return;
+      }
+
+      const isAdminUser = (typeof isAdminMode !== "undefined" && isAdminMode) || (currentUser && currentUser.role === "ADMIN");
+      if (!isAdminUser && typeof getMonthNoLeaveDays === "function") {
+        const blockedDays = getMonthNoLeaveDays(yearAD, month);
+        const conflictDays = selectedDays.filter(d => blockedDays.includes(d));
+        if (conflictDays.length > 0) {
+          const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
+          showToast(`🚫 วันที่ ${conflictDays.join(", ")} ${mShort} ถูกหัวหน้างานกำหนดเป็นวัน "ห้ามลา"`);
+          return;
+        }
       }
 
       let selectedType = "ลาพักร้อน";

@@ -2658,6 +2658,9 @@
 
       const records = collectMonthLeaveRecords(yearAD, month);
 
+      // 0. Render 1-31 Monthly Leave Calendar Matrix (Excel-style grid)
+      renderLeaveCalendarMatrix(yearAD, month, records);
+
       // Update Agent Filter Dropdown (preserve current value)
       const agentFilterEl = document.getElementById("leaveSummaryAgentFilter");
       if (agentFilterEl) {
@@ -2957,10 +2960,368 @@
       }
     }
 
+    function buildLeaveCalendarGridData(yearAD, month, precomputedRecords) {
+      const records = Array.isArray(precomputedRecords) ? precomputedRecords : collectMonthLeaveRecords(yearAD, month);
+      const daysInMonth = new Date(yearAD, month, 0).getDate();
+      const key = `${yearAD}-${month}`;
+      const mData = (typeof monthSchedules !== "undefined" && monthSchedules[key]) ? monthSchedules[key] : null;
+      const sched = (mData && mData.schedule) ? mData.schedule : currentSchedule;
+
+      const holidayDateSet = new Set();
+      const holidayNotesList = [];
+      if (sched && Array.isArray(sched.holidays)) {
+        sched.holidays.forEach(h => {
+          const d = Number(h.date);
+          if (!d) return;
+          holidayDateSet.add(d);
+          const rawNote = (h.note || h.holidayName || "").trim();
+          if (h.isBankHoliday || rawNote) {
+            const cleanName = rawNote
+              .replace(/^วันหยุด\s*ธปท\.?\s*:\s*/i, "")
+              .replace(/\(ธปท\.?\)/i, "")
+              .trim();
+            if (cleanName && !holidayNotesList.some(x => x.date === d)) {
+              holidayNotesList.push({ date: d, name: cleanName, dayName: h.dayName || "" });
+            }
+          }
+        });
+      }
+      holidayNotesList.sort((a, b) => a.date - b.date);
+
+      const noLeaveSet = new Set(
+        (typeof getMonthNoLeaveDays === "function") ? getMonthNoLeaveDays(yearAD, month).map(Number) : []
+      );
+
+      const agentsList = [...(typeof AGENTS !== "undefined" ? AGENTS : [])];
+      records.forEach(r => {
+        if (r.agent && !agentsList.includes(r.agent)) agentsList.push(r.agent);
+      });
+
+      const agentIndexMap = {};
+      agentsList.forEach((ag, idx) => { agentIndexMap[ag] = idx; });
+
+      // Map each day -> ordered list of agents on leave on that day
+      const dayEntries = {};
+      for (let d = 1; d <= daysInMonth; d++) dayEntries[d] = [];
+
+      records.forEach(r => {
+        const daysArr = Array.isArray(r.dates) && r.dates.length > 0 ? r.dates : [];
+        daysArr.forEach(d => {
+          if (d >= 1 && d <= daysInMonth) {
+            if (!dayEntries[d].some(e => e.agent === r.agent)) {
+              dayEntries[d].push({ agent: r.agent, rec: r });
+            }
+          }
+        });
+      });
+
+      // Assign sequence order 1, 2, 3... per day (by recordedAt ascending, fallback to AGENTS order)
+      const dayOrderMap = {};
+      const dailySums = {};
+      for (let d = 1; d <= daysInMonth; d++) {
+        dayEntries[d].sort((a, b) => {
+          const tA = a.rec.recordedAt ? Date.parse(a.rec.recordedAt) : Number.MAX_SAFE_INTEGER;
+          const tB = b.rec.recordedAt ? Date.parse(b.rec.recordedAt) : Number.MAX_SAFE_INTEGER;
+          if (tA !== tB) return tA - tB;
+          return (agentIndexMap[a.agent] ?? 999) - (agentIndexMap[b.agent] ?? 999);
+        });
+        dayOrderMap[d] = {};
+        dayEntries[d].forEach((entry, idx) => {
+          dayOrderMap[d][entry.agent] = { orderNum: idx + 1, rec: entry.rec };
+        });
+        dailySums[d] = dayEntries[d].length;
+      }
+
+      const agentTotals = {};
+      let maxAgentTotal = 0;
+      let grandTotal = 0;
+      agentsList.forEach(ag => {
+        let cnt = 0;
+        for (let d = 1; d <= daysInMonth; d++) {
+          if (dayOrderMap[d][ag]) cnt++;
+        }
+        agentTotals[ag] = cnt;
+        if (cnt > maxAgentTotal) maxAgentTotal = cnt;
+        grandTotal += cnt;
+      });
+
+      const dayMeta = [];
+      const THAI_DOW_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dow = new Date(yearAD, month - 1, d).getDay();
+        const isWeekend = (dow === 0 || dow === 6);
+        const isHoliday = isWeekend || holidayDateSet.has(d);
+        const isNoLeave = !isHoliday && noLeaveSet.has(d);
+        dayMeta.push({
+          day: d,
+          dow,
+          dowShort: THAI_DOW_SHORT[dow] || "",
+          isWeekend,
+          isHoliday,
+          isNoLeave
+        });
+      }
+
+      return {
+        yearAD,
+        month,
+        daysInMonth,
+        agentsList,
+        dayMeta,
+        dayOrderMap,
+        dailySums,
+        agentTotals,
+        maxAgentTotal,
+        grandTotal,
+        holidayNotesList
+      };
+    }
+
+    function renderLeaveCalendarMatrix(yearAD, month, precomputedRecords) {
+      const thead = document.getElementById("leaveCalendarMatrixHead");
+      const tbody = document.getElementById("leaveCalendarMatrixBody");
+      const tfoot = document.getElementById("leaveCalendarMatrixFoot");
+      if (!thead || !tbody || !tfoot) return;
+
+      const yearTH = yearAD + 543;
+      const monthName = (typeof THAI_MONTHS !== "undefined" && THAI_MONTHS[month]) ? THAI_MONTHS[month] : "";
+      const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
+
+      const titleEl = document.getElementById("leaveCalMainTitle");
+      if (titleEl) titleEl.innerText = `ตารางการลา ประจำเดือน${monthName} ${yearTH}`;
+
+      const grid = buildLeaveCalendarGridData(yearAD, month, precomputedRecords);
+
+      // Holiday notes box on top-right
+      const holListEl = document.getElementById("leaveCalHolidaysList");
+      if (holListEl) {
+        if (grid.holidayNotesList.length > 0) {
+          holListEl.innerHTML = grid.holidayNotesList
+            .map(h => `<div>วันที่ ${h.date} ${escapeHtml(h.name)}</div>`)
+            .join("");
+        } else {
+          holListEl.innerHTML = `<div style="color:#64748b; font-weight:600;">ไม่มีวันหยุดนักขัตฤกษ์ในเดือนนี้ (เฉพาะเสาร์-อาทิตย์)</div>`;
+        }
+      }
+
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) ||
+                      (typeof currentUser !== "undefined" && currentUser && currentUser.role === "ADMIN");
+
+      // 1. Build THEAD (3 rows matching reference: Banner | DOW | Date 1..31)
+      let headHtml = `<tr class="lc-banner-row">`;
+      headHtml += `<th class="lc-sticky-name">${escapeHtml(monthName)}</th>`;
+      headHtml += `<th colspan="${grid.daysInMonth}">วันที่ที่ขาดงาน</th>`;
+      headHtml += `<th class="lc-total-col">${yearAD}</th>`;
+      headHtml += `</tr>`;
+
+      headHtml += `<tr class="lc-dow-row">`;
+      headHtml += `<th class="lc-sticky-name"></th>`;
+      grid.dayMeta.forEach(dm => {
+        const cls = dm.isHoliday ? "lc-th-holiday" : "";
+        headHtml += `<th class="${cls}">${dm.dowShort}</th>`;
+      });
+      headHtml += `<th class="lc-total-col"></th>`;
+      headHtml += `</tr>`;
+
+      headHtml += `<tr class="lc-date-row">`;
+      headHtml += `<th class="lc-sticky-name">ชื่อพนักงาน</th>`;
+      grid.dayMeta.forEach(dm => {
+        const classes = [];
+        if (dm.isNoLeave) classes.push("lc-th-noleave");
+        let attr = "";
+        if (isAdmin && !dm.isHoliday) {
+          classes.push("lc-date-admin-toggle");
+          const tip = dm.isNoLeave
+            ? `วันที่ ${dm.day} ${mShort} (ห้ามลา) — คลิกเพื่อปลดล็อกให้ลาได้`
+            : `วันที่ ${dm.day} ${mShort} — คลิกเพื่อกำหนดเป็นวัน "ห้ามลา" (สีเทา)`;
+          attr = ` onclick="toggleNoLeaveDay(${dm.day})" title="${escapeHtml(tip)}"`;
+        } else if (dm.isNoLeave) {
+          attr = ` title="วันที่ ${dm.day} ${mShort} — ห้ามลา"`;
+        }
+        headHtml += `<th class="${classes.join(" ")}"${attr}>${dm.day}</th>`;
+      });
+      headHtml += `<th class="lc-total-col">จำนวนวัน:</th>`;
+      headHtml += `</tr>`;
+      thead.innerHTML = headHtml;
+
+      // Highlight selected user in yellow like reference screenshot
+      const selectedFilterAgent = (document.getElementById("leaveSummaryAgentFilter") && document.getElementById("leaveSummaryAgentFilter").value) || "ALL";
+      const activeHighlight = (selectedFilterAgent !== "ALL") ? selectedFilterAgent : (typeof highlightedAgent !== "undefined" ? highlightedAgent : "ALL");
+
+      // 2. Build TBODY (All 20 agents)
+      let bodyHtml = "";
+      grid.agentsList.forEach(ag => {
+        const thName = (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[ag]) ? AGENT_NAME_MAP[ag] : ag;
+        const isHighlighted = activeHighlight !== "ALL" && (ag === activeHighlight || (typeof isSameAgent === "function" && isSameAgent(ag, activeHighlight)));
+        const safeAg = ag.replace(/'/g, "\\'");
+
+        bodyHtml += `<tr>`;
+        bodyHtml += `<td class="lc-sticky-name lc-name-cell ${isHighlighted ? "lc-name-highlighted" : ""}" title="${escapeHtml(thName)} (${escapeHtml(ag)})">
+          ${escapeHtml(thName)}<span class="lc-name-en">(${escapeHtml(ag)})</span>
+        </td>`;
+
+        grid.dayMeta.forEach(dm => {
+          const entry = grid.dayOrderMap[dm.day][ag];
+          if (entry) {
+            const rec = entry.rec;
+            const lClass = getLeaveClass(rec.leaveType);
+            const safeKey = rec.slotKey.replace(/'/g, "\\'");
+            const tipParts = [
+              `คุณ${thName} (${ag})`,
+              `${rec.leaveType}: ${rec.datesDisplay} (${rec.dayCount} วัน)`,
+              rec.shiftTime ? `กะเดิม: ${rec.shiftTime}` : "",
+              rec.note ? `หมายเหตุ: ${rec.note}` : "",
+              `(ลำดับที่ ${entry.orderNum} ของวันที่ ${dm.day} • คลิกเพื่อแก้ไข)`
+            ].filter(Boolean);
+            bodyHtml += `<td class="lc-cell-leave lc-cell-${lClass}" onclick="openLeaveEditFromSummary('${safeKey}')" title="${escapeHtml(tipParts.join(" | "))}">${entry.orderNum}</td>`;
+          } else if (dm.isHoliday) {
+            bodyHtml += `<td class="lc-cell-holiday" title="วันหยุด (${dm.dowShort} ${dm.day} ${mShort})"></td>`;
+          } else if (dm.isNoLeave) {
+            bodyHtml += `<td class="lc-cell-noleave" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="วันที่ ${dm.day} ${mShort} — ห้ามลา"></td>`;
+          } else {
+            bodyHtml += `<td class="lc-cell-empty" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="คลิกเพื่อลงลาให้คุณ${escapeHtml(thName)} วันที่ ${dm.day} ${mShort}"></td>`;
+          }
+        });
+
+        const total = grid.agentTotals[ag] || 0;
+        const barPct = (grid.maxAgentTotal > 0 && total > 0) ? Math.min(92, Math.round((total / grid.maxAgentTotal) * 86)) : 0;
+        bodyHtml += `<td class="lc-total-col">
+          <div class="lc-databar-wrap">
+            ${barPct > 0 ? `<div class="lc-databar-fill" style="width:${barPct}%;"></div>` : ""}
+            <span class="lc-databar-val">${total}</span>
+          </div>
+        </td>`;
+        bodyHtml += `</tr>`;
+      });
+      tbody.innerHTML = bodyHtml;
+
+      // 3. Build TFOOT (ผลรวม)
+      let footHtml = `<tr class="lc-foot-row">`;
+      footHtml += `<td class="lc-sticky-name">${escapeHtml(monthName)} ผลรวม</td>`;
+      grid.dayMeta.forEach(dm => {
+        const cnt = grid.dailySums[dm.day] || 0;
+        const cls = cnt >= 3 ? "lc-foot-high-leave" : (cnt > 0 ? "lc-foot-has-leave" : "");
+        footHtml += `<td class="${cls}">${cnt}</td>`;
+      });
+      footHtml += `<td class="lc-total-col">${grid.grandTotal}</td>`;
+      footHtml += `</tr>`;
+      tfoot.innerHTML = footHtml;
+    }
+
+    function toggleNoLeaveDay(day) {
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) ||
+                      (typeof currentUser !== "undefined" && currentUser && currentUser.role === "ADMIN");
+      if (!isAdmin) {
+        showToast("🔒 เฉพาะหัวหน้างาน (Admin) จึงจะสามารถกำหนดวันห้ามลาได้");
+        return;
+      }
+      const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
+      const month = parseInt(document.getElementById("monthSelect").value, 10);
+      const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
+      const current = (typeof getMonthNoLeaveDays === "function") ? [...getMonthNoLeaveDays(yearAD, month)] : [];
+      const idx = current.indexOf(Number(day));
+      let added = false;
+      if (idx >= 0) {
+        current.splice(idx, 1);
+      } else {
+        current.push(Number(day));
+        added = true;
+      }
+      if (typeof setMonthNoLeaveDays === "function") {
+        setMonthNoLeaveDays(yearAD, month, current);
+      }
+      renderLeaveSummaryTab();
+      showToast(added
+        ? `🚫 กำหนดวันที่ ${day} ${mShort} เป็นวัน "ห้ามลา" เรียบร้อยแล้ว`
+        : `✅ ปลดล็อกวันที่ ${day} ${mShort} ให้ลงลาได้ตามปกติแล้ว`);
+      if (typeof saveScheduleToCloud === "function") {
+        saveScheduleToCloud(added ? `กำหนดวันห้ามลา: ${day} ${mShort}` : `ยกเลิกวันห้ามลา: ${day} ${mShort}`);
+      }
+    }
+
+    function openLeaveQuickFromCalendarCell(agentName, day) {
+      if (!currentUser) {
+        showToast("🔒 กรุณาเข้าสู่ระบบ (Login) ก่อนดำเนินการบันทึกการลา");
+        if (typeof openLoginGateModal === "function") openLoginGateModal();
+        return;
+      }
+      const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
+      const month = parseInt(document.getElementById("monthSelect").value, 10);
+      const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
+
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) || (currentUser && currentUser.role === "ADMIN");
+      const isSelf = (typeof isCurrentUserAgent === "function") ? isCurrentUserAgent(agentName) : (agentName === currentUser.username);
+      if (!isAdmin && !isSelf) {
+        const myName = currentUser.nameTH || currentUser.username;
+        showToast(`⚠️ ท่านสามารถลงบันทึกการลาเฉพาะของตนเอง (คุณ${myName}) เท่านั้น`);
+        return;
+      }
+
+      const noLeaveDays = (typeof getMonthNoLeaveDays === "function") ? getMonthNoLeaveDays(yearAD, month) : [];
+      if (!isAdmin && noLeaveDays.includes(Number(day))) {
+        showToast(`🚫 วันที่ ${day} ${mShort} ถูกหัวหน้างานกำหนดเป็นวัน "ห้ามลา"`);
+        return;
+      }
+
+      const key = `${yearAD}-${month}`;
+      const sched = (monthSchedules[key] && monthSchedules[key].schedule) ? monthSchedules[key].schedule : currentSchedule;
+      if (!sched || !Array.isArray(sched.weeks)) {
+        openDirectLeaveModal();
+        return;
+      }
+
+      const wIdx = (typeof findWeekIndexForDay === "function") ? findWeekIndexForDay(sched, Number(day)) : 0;
+      const week = sched.weeks[wIdx];
+      let matchedCIdx = -1, matchedSIdx = -1;
+      if (week && Array.isArray(week.assignments)) {
+        week.assignments.forEach((names, cIdx) => {
+          if (Array.isArray(names)) {
+            names.forEach((n, sIdx) => {
+              if (n === agentName && matchedCIdx === -1) {
+                matchedCIdx = cIdx;
+                matchedSIdx = sIdx;
+              }
+            });
+          }
+        });
+      }
+
+      if (matchedCIdx === -1) {
+        openDirectLeaveModal();
+        return;
+      }
+
+      const slotKey = `W_${wIdx}_${matchedCIdx}_${matchedSIdx}`;
+      const hadExistingLeave = Boolean(typeof getSlotLeave === "function" && getSlotLeave(yearAD, month, slotKey));
+
+      openLeaveRecordModal(yearAD, month, "WEEKDAY", wIdx, matchedCIdx, matchedSIdx, agentName, week.label, `ช่องที่ ${matchedCIdx + 1}`);
+
+      // Pre-select the exact clicked day
+      const cbs = document.querySelectorAll('input[name="leaveDayCheckbox"]');
+      cbs.forEach(cb => {
+        const dVal = parseInt(cb.value, 10);
+        if (!hadExistingLeave) {
+          cb.checked = (dVal === Number(day));
+        } else if (dVal === Number(day)) {
+          cb.checked = true;
+        }
+        const lbl = document.getElementById(`leave_day_label_${dVal}`);
+        if (lbl) {
+          if (cb.checked) lbl.classList.add("active");
+          else lbl.classList.remove("active");
+        }
+      });
+      if (typeof updateLeaveDaysSummary === "function") updateLeaveDaysSummary();
+    }
+
     if (typeof window !== "undefined") {
       window.collectMonthLeaveRecords = collectMonthLeaveRecords;
+      window.buildLeaveCalendarGridData = buildLeaveCalendarGridData;
+      window.renderLeaveCalendarMatrix = renderLeaveCalendarMatrix;
       window.renderLeaveSummaryTab = renderLeaveSummaryTab;
       window.openLeaveEditFromSummary = openLeaveEditFromSummary;
+      window.openLeaveQuickFromCalendarCell = openLeaveQuickFromCalendarCell;
+      window.toggleNoLeaveDay = toggleNoLeaveDay;
       window.copyMonthlyLeaveSummaryLine = copyMonthlyLeaveSummaryLine;
     }
 

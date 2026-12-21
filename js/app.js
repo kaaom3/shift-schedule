@@ -136,6 +136,7 @@
       highlightedAgent = val;
       renderMasterWeekdayTable();
       renderMasterHolidayTable();
+      if (typeof renderLeaveSummaryTab === "function") renderLeaveSummaryTab();
     }
 
     function toggleJD() {

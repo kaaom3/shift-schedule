@@ -60,14 +60,18 @@
       const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
       const month = parseInt(document.getElementById("monthSelect").value, 10);
       const curKey = `${yearAD}-${month}`;
-      const existingLeaves = (monthSchedules[curKey] && monthSchedules[curKey].leaves) || {};
-      const existingDailySwaps = (monthSchedules[curKey] && monthSchedules[curKey].dailySwaps) || [];
+      const existingEntry = monthSchedules[curKey] || {};
+      const existingLeaves = existingEntry.leaves || {};
+      const existingDailySwaps = existingEntry.dailySwaps || [];
+      const existingNoLeaveDays = Array.isArray(existingEntry.noLeaveDays) ? existingEntry.noLeaveDays : [];
       monthSchedules[curKey] = {
+        ...existingEntry,
         schedule: currentSchedule,
         originalSchedule: originalSchedule,
         swapHistory: swapHistory,
         leaves: existingLeaves,
-        dailySwaps: existingDailySwaps
+        dailySwaps: existingDailySwaps,
+        noLeaveDays: existingNoLeaveDays
       };
 
       return {

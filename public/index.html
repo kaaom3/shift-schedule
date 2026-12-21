@@ -683,6 +683,53 @@
 
     <!-- TAB 5: ตารางสรุปภาพรวมการลาประจำเดือน (Monthly Leave Summary) -->
     <section id="leaveSummaryTab" class="panel">
+
+      <!-- Card 0 (MAIN): ตารางการลา ประจำเดือน แบบปฏิทินรายวัน 1-31 (Calendar Matrix Grid) -->
+      <div class="card leave-cal-card">
+        <div class="leave-cal-top-bar">
+          <div class="leave-cal-title-block">
+            <h2 class="leave-cal-main-title" id="leaveCalMainTitle">ตารางการลา ประจำเดือนธันวาคม 2569</h2>
+            <div class="leave-cal-legend-row">
+              <span class="leave-cal-legend-title">คีย์ประเภทการขาดงาน</span>
+              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-holiday"></span> วันหยุด</span>
+              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-vacation"></span> ลาพักร้อน</span>
+              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-business"></span> ลากิจ</span>
+              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-sick"></span> ลาป่วย</span>
+              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-training"></span> อบรม</span>
+              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-noleave"></span> ห้ามลา</span>
+            </div>
+          </div>
+          <div class="leave-cal-right-block">
+            <div class="leave-cal-holidays-list" id="leaveCalHolidaysList"></div>
+            <div class="leave-cal-actions no-print">
+              <button class="btn btn-outline btn-sm" onclick="copyMonthlyLeaveSummaryLine()" style="color:#15803d; border-color:#86efac; background:#f0fdf4; font-weight:700;" title="คัดลอกสรุปการลาประจำเดือนสำหรับส่งใน LINE">
+                📋 คัดลอกสรุป LINE
+              </button>
+              <button class="btn btn-outline btn-sm" onclick="exportToExcel()" style="color:#0369a1; border-color:#7dd3fc; background:#f0f9ff; font-weight:700;" title="ส่งออกไฟล์ Excel ตารางการลา">
+                📥 ส่งออก Excel
+              </button>
+              <button class="btn btn-outline btn-sm" onclick="openDirectLeaveModal()" style="color:#c2410c; border-color:#fdba74; background:#fff7ed; font-weight:700;">
+                ➕ แจ้งลงลา
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body" style="padding: 12px 14px 14px 14px;">
+          <div class="leave-cal-hint-bar no-print">
+            <span>💡 <strong>คลิกที่ช่องวันทำงาน</strong> เพื่อลงลาทันที • <strong>คลิกที่ช่องสี</strong> เพื่อดู/แก้ไขการลา • ตัวเลขในช่องคือลำดับผู้ลาในวันนั้น</span>
+            <span class="admin-only" style="color:#475569; font-weight:700;">👑 Admin: คลิกเลขวันที่บนหัวตาราง (1-31) เพื่อกำหนด/ยกเลิกวัน "ห้ามลา" (สีเทา)</span>
+          </div>
+          <div class="table-responsive leave-cal-scroll">
+            <table class="leave-cal-table" id="leaveCalendarMatrixTable">
+              <thead id="leaveCalendarMatrixHead"></thead>
+              <tbody id="leaveCalendarMatrixBody"></tbody>
+              <tfoot id="leaveCalendarMatrixFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- Top Leave KPI Statistics Cards -->
       <div class="leave-stat-grid" id="leaveStatGrid">
         <div class="leave-stat-card leave-stat-total">
