@@ -983,3 +983,244 @@
       }
     }
 
+    // STANDALONE LEAVE CALENDAR EXPORT (Supports up to +4 months ahead from Tab 5)
+    async function exportLeaveCalendarExcel() {
+      const active = (typeof getLeaveCalendarActiveMonth === 'function')
+        ? getLeaveCalendarActiveMonth()
+        : {
+            yearAD: parseInt(document.getElementById("yearSelect").value, 10),
+            month: parseInt(document.getElementById("monthSelect").value, 10)
+          };
+      const mainYear = parseInt(document.getElementById("yearSelect").value, 10);
+      const mainMonth = parseInt(document.getElementById("monthSelect").value, 10);
+
+      // If viewing the same month as the main header, use full exportToExcel (includes calendar sheet!)
+      if (active.yearAD === mainYear && active.month === mainMonth) {
+        return exportToExcel();
+      }
+
+      if (typeof buildLeaveCalendarGridData !== 'function') {
+        return exportToExcel();
+      }
+
+      showToast("⏳ กำลังสร้างไฟล์ Excel ตารางการลา...");
+      const { yearAD, month } = active;
+      const yearTH = yearAD + 543;
+      const monthName = THAI_MONTHS[month];
+      const fileName = `ตารางการลา_${yearAD}_${String(month).padStart(2, '0')}.xlsx`;
+      const lvGrid = buildLeaveCalendarGridData(yearAD, month);
+
+      if (typeof ExcelJS !== 'undefined') {
+        try {
+          const wb = new ExcelJS.Workbook();
+          wb.creator = "First Tier Workforce System";
+          wb.created = new Date();
+          const thinBorder = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          };
+          const headerBorder = {
+            top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+            left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+            bottom: { style: 'thin', color: { argb: 'FF94A3B8' } },
+            right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+          };
+
+          const totalCols = lvGrid.daysInMonth + 2;
+          const wsLeave = wb.addWorksheet('ตารางการลาประจำเดือน', {
+            views: [{ showGridLines: true, state: 'frozen', xSplit: 1, ySplit: 6 }],
+            pageSetup: { orientation: 'landscape', fitToWidth: 1, fitToHeight: 1 }
+          });
+
+          wsLeave.getColumn(1).width = 26;
+          for (let d = 1; d <= lvGrid.daysInMonth; d++) wsLeave.getColumn(d + 1).width = 4.2;
+          wsLeave.getColumn(totalCols).width = 11;
+
+          wsLeave.getRow(1).height = 34;
+          wsLeave.mergeCells(1, 1, 1, Math.min(14, totalCols));
+          const lvTitle = wsLeave.getCell(1, 1);
+          lvTitle.value = `ตารางการลา ประจำเดือน${monthName} ${yearTH}`;
+          lvTitle.font = { name: 'Sarabun', size: 18, bold: true, color: { argb: 'FF5C2416' } };
+          lvTitle.alignment = { horizontal: 'left', vertical: 'middle' };
+
+          if (lvGrid.holidayNotesList.length > 0 && totalCols > 15) {
+            wsLeave.mergeCells(1, 15, 2, totalCols);
+            const holNoteCell = wsLeave.getCell(1, 15);
+            holNoteCell.value = lvGrid.holidayNotesList.map(h => `วันที่ ${h.date} ${h.name}`).join('\n');
+            holNoteCell.font = { name: 'Sarabun', size: 9.5, bold: true, color: { argb: 'FF111827' } };
+            holNoteCell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+          }
+
+          wsLeave.getRow(2).height = 22;
+          [
+            { col: 1, label: 'คีย์ประเภทการขาดงาน', bg: 'FFD8E4BC', fg: 'FF1F2937' },
+            { col: 2, span: 2, label: 'วันหยุด', bg: 'FFD9654F', fg: 'FFFFFFFF' },
+            { col: 4, span: 2, label: 'ลาพักร้อน', bg: 'FF00B050', fg: 'FF052E16' },
+            { col: 6, span: 2, label: 'ลากิจ', bg: 'FFFFC000', fg: 'FF111827' },
+            { col: 8, span: 2, label: 'ลาป่วย', bg: 'FFF43F5E', fg: 'FFFFFFFF' },
+            { col: 10, span: 2, label: 'อบรม', bg: 'FF06B6D4', fg: 'FFFFFFFF' },
+            { col: 12, span: 2, label: 'ห้ามลา (ลาป่วยได้)', bg: 'FFA6A6A6', fg: 'FFFFFFFF' }
+          ].forEach(item => {
+            if (item.span && item.col + item.span - 1 <= totalCols) {
+              wsLeave.mergeCells(2, item.col, 2, item.col + item.span - 1);
+            }
+            const cell = wsLeave.getCell(2, item.col);
+            cell.value = item.label;
+            cell.font = { name: 'Sarabun', size: 9.5, bold: true, color: { argb: item.fg } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: item.bg } };
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            cell.border = thinBorder;
+          });
+
+          wsLeave.getRow(3).height = 8;
+          wsLeave.getRow(4).height = 26;
+          const bM = wsLeave.getCell(4, 1);
+          bM.value = monthName;
+          bM.font = { name: 'Sarabun', size: 12, bold: true, color: { argb: 'FF5C2416' } };
+          bM.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEECE1' } };
+          bM.alignment = { horizontal: 'center', vertical: 'middle' };
+          bM.border = thinBorder;
+
+          wsLeave.mergeCells(4, 2, 4, lvGrid.daysInMonth + 1);
+          const bD = wsLeave.getCell(4, 2);
+          bD.value = 'วันที่ที่ขาดงาน';
+          bD.font = { name: 'Sarabun', size: 12, bold: true, color: { argb: 'FF5C2416' } };
+          bD.alignment = { horizontal: 'center', vertical: 'middle' };
+          for (let c = 2; c <= lvGrid.daysInMonth + 1; c++) {
+            wsLeave.getCell(4, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEECE1' } };
+            wsLeave.getCell(4, c).border = thinBorder;
+          }
+
+          const bY = wsLeave.getCell(4, totalCols);
+          bY.value = yearAD;
+          bY.font = { name: 'Sarabun', size: 12, bold: true, color: { argb: 'FF5C2416' } };
+          bY.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEECE1' } };
+          bY.alignment = { horizontal: 'center', vertical: 'middle' };
+          bY.border = thinBorder;
+
+          wsLeave.getRow(5).height = 18;
+          wsLeave.getCell(5, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAFAF5' } };
+          wsLeave.getCell(5, 1).border = thinBorder;
+          lvGrid.dayMeta.forEach((dm, idx) => {
+            const c = wsLeave.getCell(5, idx + 2);
+            c.value = dm.dowShort;
+            c.font = { name: 'Sarabun', size: 9, bold: true, color: { argb: dm.isHoliday ? 'FFB91C1C' : 'FF334155' } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: dm.isHoliday ? 'FFFEF2F2' : 'FFFAFAF5' } };
+            c.alignment = { horizontal: 'center', vertical: 'middle' };
+            c.border = thinBorder;
+          });
+          wsLeave.getCell(5, totalCols).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAFAF5' } };
+          wsLeave.getCell(5, totalCols).border = thinBorder;
+
+          wsLeave.getRow(6).height = 22;
+          const hN = wsLeave.getCell(6, 1);
+          hN.value = 'ชื่อพนักงาน';
+          hN.font = { name: 'Sarabun', size: 10.5, bold: true, color: { argb: 'FF111827' } };
+          hN.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEECE1' } };
+          hN.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+          hN.border = headerBorder;
+          lvGrid.dayMeta.forEach((dm, idx) => {
+            const c = wsLeave.getCell(6, idx + 2);
+            c.value = dm.day;
+            c.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: dm.isNoLeave ? 'FFFFFFFF' : 'FF111827' } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: dm.isNoLeave ? 'FF9CA3AF' : 'FFEEECE1' } };
+            c.alignment = { horizontal: 'center', vertical: 'middle' };
+            c.border = headerBorder;
+          });
+          const hT = wsLeave.getCell(6, totalCols);
+          hT.value = 'จำนวนวัน:';
+          hT.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FF111827' } };
+          hT.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEECE1' } };
+          hT.alignment = { horizontal: 'center', vertical: 'middle' };
+          hT.border = headerBorder;
+
+          const leaveTypeArgb = {
+            'ลาพักร้อน': { bg: 'FF00B050', fg: 'FF052E16' },
+            'ลากิจ': { bg: 'FFFFC000', fg: 'FF111827' },
+            'ลาป่วย': { bg: 'FFF43F5E', fg: 'FFFFFFFF' },
+            'อบรม': { bg: 'FF06B6D4', fg: 'FFFFFFFF' }
+          };
+
+          lvGrid.agentsList.forEach((ag, aIdx) => {
+            const rNum = 7 + aIdx;
+            wsLeave.getRow(rNum).height = 22;
+            const cN = wsLeave.getCell(rNum, 1);
+            cN.value = `${AGENT_NAME_MAP[ag] || ag} (${ag})`;
+            cN.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FF111827' } };
+            cN.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+            cN.border = thinBorder;
+
+            lvGrid.dayMeta.forEach((dm, dIdx) => {
+              const c = wsLeave.getCell(rNum, dIdx + 2);
+              c.border = thinBorder;
+              c.alignment = { horizontal: 'center', vertical: 'middle' };
+              const entry = lvGrid.dayOrderMap[dm.day][ag];
+              if (entry) {
+                const st = leaveTypeArgb[entry.rec.leaveType] || { bg: 'FF8B5CF6', fg: 'FFFFFFFF' };
+                c.value = entry.orderNum;
+                c.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: st.fg } };
+                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.bg } };
+              } else if (dm.isHoliday) {
+                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9654F' } };
+              } else if (dm.isNoLeave) {
+                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFA6A6A6' } };
+              }
+            });
+
+            const tot = lvGrid.agentTotals[ag] || 0;
+            const cAT = wsLeave.getCell(rNum, totalCols);
+            cAT.value = tot;
+            cAT.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FF111827' } };
+            cAT.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: tot > 0 ? 'FFEDEADD' : 'FFFFFFFF' } };
+            cAT.alignment = { horizontal: 'center', vertical: 'middle' };
+            cAT.border = thinBorder;
+          });
+
+          const fNum = 7 + lvGrid.agentsList.length;
+          wsLeave.getRow(fNum).height = 25;
+          const cFL = wsLeave.getCell(fNum, 1);
+          cFL.value = `${monthName} ผลรวม`;
+          cFL.font = { name: 'Sarabun', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+          cFL.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8FAADC' } };
+          cFL.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+          cFL.border = headerBorder;
+
+          lvGrid.dayMeta.forEach((dm, dIdx) => {
+            const cnt = lvGrid.dailySums[dm.day] || 0;
+            const c = wsLeave.getCell(fNum, dIdx + 2);
+            c.value = cnt;
+            c.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: cnt >= 3 ? 'FFB91C1C' : 'FF111827' } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cnt >= 3 ? 'FFFEF2F2' : 'FFF8FAFC' } };
+            c.alignment = { horizontal: 'center', vertical: 'middle' };
+            c.border = headerBorder;
+          });
+
+          const cGT = wsLeave.getCell(fNum, totalCols);
+          cGT.value = lvGrid.grandTotal;
+          cGT.font = { name: 'Sarabun', size: 11, bold: true, color: { argb: 'FF1E3A8A' } };
+          cGT.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
+          cGT.alignment = { horizontal: 'center', vertical: 'middle' };
+          cGT.border = headerBorder;
+
+          const buffer = await wb.xlsx.writeBuffer();
+          const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          a.click();
+          setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+          showToast(`📊 ส่งออกตารางการลาเดือน ${monthName} ${yearTH} เรียบร้อยแล้ว`);
+        } catch (err) {
+          console.error(err);
+          showToast("⚠️ ไม่สามารถส่งออกไฟล์ Excel ได้ กรุณาลองใหม่อีกครั้ง");
+        }
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.exportLeaveCalendarExcel = exportLeaveCalendarExcel;
+    }
+

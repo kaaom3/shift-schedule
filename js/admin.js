@@ -124,19 +124,106 @@
 
 
     // =========================================================================
-    // LEAVE MANAGEMENT MODAL (ปุ่มแจ้งลงลาแถบด้านบน + เปิดให้น้องลงลาเองได้ 100%)
+    // LEAVE MANAGEMENT MODAL (ปุ่มแจ้งลงลาแถบด้านบน + ลาล่วงหน้าสูงสุด 4 เดือน)
     // =========================================================================
     let currentEditingLeaveSlot = null;
 
-    function openDirectLeaveModal() {
+    function getLeaveAdvanceMonthBounds(isAdmin) {
+      const now = new Date();
+      const curYear = now.getFullYear();
+      const curMonth = now.getMonth() + 1;
+      const maxAdvance = isAdmin ? 12 : 4;
+      let maxYear = curYear;
+      let maxMonth = curMonth + maxAdvance;
+      while (maxMonth > 12) {
+        maxMonth -= 12;
+        maxYear += 1;
+      }
+      return { curYear, curMonth, maxYear, maxMonth, maxAdvance };
+    }
+
+    function isMonthBeyondAdvanceLimit(yearAD, month, maxMonthsAhead) {
+      const now = new Date();
+      const curTotal = now.getFullYear() * 12 + (now.getMonth() + 1);
+      const targetTotal = yearAD * 12 + month;
+      return (targetTotal - curTotal) > maxMonthsAhead;
+    }
+
+    function getLeaveModalTargetYearMonth() {
+      const monthSel = document.getElementById("leaveModalMonthSelect");
+      if (monthSel && monthSel.value && monthSel.value.includes("-")) {
+        const [yStr, mStr] = monthSel.value.split("-");
+        const y = parseInt(yStr, 10);
+        const m = parseInt(mStr, 10);
+        if (y && m) return { yearAD: y, month: m };
+      }
       const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
       const month = parseInt(document.getElementById("monthSelect").value, 10);
+      return { yearAD, month };
+    }
 
-      // ตรวจสอบว่ามีการเลือกเน้นชื่อใครอยู่หรือไม่
-      const userFilter = document.getElementById("userFilterSelect");
-      const preselectedAgent = (userFilter && userFilter.value !== "ALL") ? userFilter.value : null;
+    function populateLeaveModalMonthOptions(targetYearAD, targetMonth) {
+      const monthSel = document.getElementById("leaveModalMonthSelect");
+      if (!monthSel) return;
 
-      populateLeaveModalSelectors(preselectedAgent);
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) ||
+                      (typeof currentUser !== "undefined" && currentUser && currentUser.role === "ADMIN");
+      const bounds = getLeaveAdvanceMonthBounds(isAdmin);
+
+      // List from Sep 2026 (earliest schedule) up to maxYear/maxMonth
+      const startTotal = 2026 * 12 + 9;
+      const endTotal = bounds.maxYear * 12 + bounds.maxMonth;
+      const curTotal = bounds.curYear * 12 + bounds.curMonth;
+
+      let html = "";
+      for (let t = startTotal; t <= endTotal; t++) {
+        const y = Math.floor((t - 1) / 12);
+        const m = ((t - 1) % 12) + 1;
+        const mName = (typeof THAI_MONTHS !== "undefined" && THAI_MONTHS[m]) ? THAI_MONTHS[m] : `เดือน ${m}`;
+        const diff = t - curTotal;
+        const tag = diff === 0 ? " (เดือนปัจจุบัน)" : (diff > 0 ? ` (+${diff} เดือน)` : "");
+        html += `<option value="${y}-${m}">${mName} ${y + 543}${tag}</option>`;
+      }
+      monthSel.innerHTML = html;
+
+      const desiredTotal = targetYearAD * 12 + targetMonth;
+      const clampedTotal = Math.min(Math.max(desiredTotal, startTotal), endTotal);
+      const selY = Math.floor((clampedTotal - 1) / 12);
+      const selM = ((clampedTotal - 1) % 12) + 1;
+      monthSel.value = `${selY}-${selM}`;
+    }
+
+    function openDirectLeaveModal(customYearAD, customMonth) {
+      if (!currentUser) {
+        showToast("🔒 กรุณาเข้าสู่ระบบ (Login) ก่อนดำเนินการบันทึกการลา");
+        if (typeof openLoginGateModal === "function") openLoginGateModal();
+        return;
+      }
+
+      let yearAD = customYearAD;
+      let month = customMonth;
+      if (!yearAD || !month) {
+        const leaveTabEl = document.getElementById("leaveSummaryTab");
+        if (leaveTabEl && leaveTabEl.classList.contains("active") && typeof getLeaveCalendarActiveMonth === "function") {
+          const active = getLeaveCalendarActiveMonth();
+          yearAD = active.yearAD;
+          month = active.month;
+        } else {
+          yearAD = parseInt(document.getElementById("yearSelect").value, 10);
+          month = parseInt(document.getElementById("monthSelect").value, 10);
+        }
+      }
+
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) || (currentUser && currentUser.role === "ADMIN");
+      let preselectedAgent = null;
+      if (!isAdmin && currentUser && currentUser.username && AGENTS.includes(currentUser.username)) {
+        preselectedAgent = currentUser.username;
+      } else {
+        const userFilter = document.getElementById("userFilterSelect");
+        preselectedAgent = (userFilter && userFilter.value !== "ALL") ? userFilter.value : null;
+      }
+
+      populateLeaveModalSelectors(preselectedAgent, undefined, undefined, undefined, yearAD, month);
       document.getElementById("leaveRecordModal").classList.add("show");
     }
 
@@ -154,53 +241,76 @@
         showToast("⚠️ ไม่มีพนักงานในช่องนี้");
         return;
       }
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) || (currentUser && currentUser.role === "ADMIN");
       const isSelf = (typeof isCurrentUserAgent === "function") ? isCurrentUserAgent(agentName) : (agentName === currentUser.username);
-      if (!isAdminMode && currentUser.role !== "ADMIN" && !isSelf) {
+      if (!isAdmin && !isSelf) {
         const myName = currentUser.nameTH || currentUser.username;
         showToast(`⚠️ ท่านสามารถลงบันทึกการลาเฉพาะของตนเอง (คุณ${myName}) เท่านั้น (หากลาแทนผู้อื่น กรุณาติดต่อหัวหน้างาน)`);
         return;
       }
+      if (!isAdmin && isMonthBeyondAdvanceLimit(yearAD, month, 4)) {
+        const b = getLeaveAdvanceMonthBounds(false);
+        showToast(`🔒 สมาชิกทั่วไปสามารถแจ้งลงลาล่วงหน้าได้สูงสุด 4 เดือน (ถึงเดือน ${THAI_MONTHS[b.maxMonth]} ${b.maxYear + 543})`);
+        return;
+      }
 
-      populateLeaveModalSelectors(agentName, idx1, idx2, sIdx);
+      populateLeaveModalSelectors(agentName, idx1, idx2, sIdx, yearAD, month);
       document.getElementById("leaveRecordModal").classList.add("show");
     }
 
-    function populateLeaveModalSelectors(selectedAgent, targetWIdx, targetCIdx, targetSIdx) {
-      const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
-      const month = parseInt(document.getElementById("monthSelect").value, 10);
-      const sched = isViewingOriginal ? originalSchedule : currentSchedule;
+    function populateLeaveModalSelectors(selectedAgent, targetWIdx, targetCIdx, targetSIdx, targetYearAD, targetMonth) {
+      const yearAD = targetYearAD || parseInt(document.getElementById("yearSelect").value, 10);
+      const month = targetMonth || parseInt(document.getElementById("monthSelect").value, 10);
+
+      populateLeaveModalMonthOptions(yearAD, month);
 
       const agentSelect = document.getElementById("leaveModalAgentSelect");
       if (!agentSelect) return;
 
-      // Populate Agents
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) ||
+                      (typeof currentUser !== "undefined" && currentUser && currentUser.role === "ADMIN");
+
+      // Populate Agents (non-admin sees only themselves if matched, preventing accidental edits for others)
       let agentHTML = "";
       AGENTS.forEach(ag => {
+        const isSelf = (typeof isCurrentUserAgent === "function") ? isCurrentUserAgent(ag) : (currentUser && ag === currentUser.username);
+        if (!isAdmin && currentUser && currentUser.username && AGENTS.includes(currentUser.username) && !isSelf) {
+          return;
+        }
         const thName = AGENT_NAME_MAP[ag] ? ` (${AGENT_NAME_MAP[ag]})` : "";
         agentHTML += `<option value="${ag}">${ag}${thName}</option>`;
       });
       agentSelect.innerHTML = agentHTML;
 
-      if (selectedAgent && AGENTS.includes(selectedAgent)) {
+      if (selectedAgent && AGENTS.includes(selectedAgent) && Array.from(agentSelect.options).some(o => o.value === selectedAgent)) {
         agentSelect.value = selectedAgent;
-      } else {
+      } else if (agentSelect.options.length > 0) {
         const userFilter = document.getElementById("userFilterSelect");
-        if (userFilter && userFilter.value !== "ALL" && AGENTS.includes(userFilter.value)) {
+        if (userFilter && userFilter.value !== "ALL" && Array.from(agentSelect.options).some(o => o.value === userFilter.value)) {
           agentSelect.value = userFilter.value;
-        } else if (AGENTS.length > 0) {
-          agentSelect.value = AGENTS[0];
+        } else {
+          agentSelect.value = agentSelect.options[0].value;
         }
       }
 
-      // Populate Weeks for this agent
+      // Populate Weeks for this agent & selected month
       updateLeaveModalWeekOptions(targetWIdx, targetCIdx, targetSIdx);
       syncLeaveModalSlotData();
     }
 
+    function onLeaveModalMonthChange() {
+      updateLeaveModalWeekOptions();
+      syncLeaveModalSlotData();
+    }
+
     function updateLeaveModalWeekOptions(targetWIdx, targetCIdx, targetSIdx) {
-      const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
-      const month = parseInt(document.getElementById("monthSelect").value, 10);
-      const sched = isViewingOriginal ? originalSchedule : currentSchedule;
+      const { yearAD, month } = getLeaveModalTargetYearMonth();
+      const mData = (typeof getOrInitMonthSchedule === "function") ? getOrInitMonthSchedule(yearAD, month) : null;
+      const sched = (mData && mData.schedule) ? mData.schedule : (isViewingOriginal ? originalSchedule : currentSchedule);
+
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) ||
+                      (typeof currentUser !== "undefined" && currentUser && currentUser.role === "ADMIN");
+      const hideFutureShiftDetails = !isAdmin && isMonthBeyondAdvanceLimit(yearAD, month, 2);
 
       const agentSelect = document.getElementById("leaveModalAgentSelect");
       const weekSelect = document.getElementById("leaveModalWeekSelect");
@@ -219,12 +329,15 @@
                     const col = WEEKDAY_COLUMNS[cIdx] || {};
                     const role = col.role || `ช่อง ${cIdx + 1}`;
                     const time = col.time || "";
+                    const labelStr = hideFutureShiftDetails
+                      ? `สัปดาห์ที่ ${wIdx + 1}: ${w.label}`
+                      : `${w.label} • ${time} (${role})`;
                     matchedSlots.push({
                       wIdx,
                       cIdx,
                       sIdx,
                       key: `${wIdx}_${cIdx}_${sIdx}`,
-                      label: `${w.label} • ${time} (${role})`
+                      label: labelStr
                     });
                   }
                 });
@@ -245,7 +358,9 @@
 
         if (targetWIdx !== undefined && targetCIdx !== undefined && targetSIdx !== undefined) {
           const targetKey = `${targetWIdx}_${targetCIdx}_${targetSIdx}`;
-          weekSelect.value = targetKey;
+          if (matchedSlots.some(s => s.key === targetKey)) {
+            weekSelect.value = targetKey;
+          }
         }
       }
     }
@@ -260,9 +375,9 @@
     }
 
     function syncLeaveModalSlotData() {
-      const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
-      const month = parseInt(document.getElementById("monthSelect").value, 10);
-      const sched = isViewingOriginal ? originalSchedule : currentSchedule;
+      const { yearAD, month } = getLeaveModalTargetYearMonth();
+      const mData = (typeof getOrInitMonthSchedule === "function") ? getOrInitMonthSchedule(yearAD, month) : null;
+      const sched = (mData && mData.schedule) ? mData.schedule : (isViewingOriginal ? originalSchedule : currentSchedule);
 
       const agentSelect = document.getElementById("leaveModalAgentSelect");
       const weekSelect = document.getElementById("leaveModalWeekSelect");
@@ -293,6 +408,7 @@
       const week = sched.weeks && sched.weeks[idx1];
       const weekDays = getWeekWorkingDays(week, yearAD, month, sched);
       const slotKey = `W_${idx1}_${idx2}_${sIdx}`;
+      const noLeaveDays = (typeof getMonthNoLeaveDays === "function") ? getMonthNoLeaveDays(yearAD, month) : [];
 
       currentEditingLeaveSlot = { yearAD, month, type: "WEEKDAY", idx1, idx2, sIdx, agentName, slotKey, weekDays, weekLabel: week?.label || "" };
 
@@ -310,7 +426,7 @@
         checkedDays = [...weekDays];
       }
 
-      // แสดง Checkbox วันที่ของสัปดาห์นี้
+      // แสดง Checkbox วันที่ของสัปดาห์นี้ (แสดงไอคอน 🔒 สำหรับวันห้ามลา)
       const THAI_DAY_NAMES_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
       const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
 
@@ -319,17 +435,18 @@
         const dt = new Date(yearAD, month - 1, d);
         const dayName = THAI_DAY_NAMES_SHORT[dt.getDay()] || "";
         const isChecked = checkedDays.includes(d);
+        const isBlocked = noLeaveDays.includes(d);
+        const blockedTitle = isBlocked ? ` title="วันที่ ${d} ${mShort} ปิดการลา (อนุญาตเฉพาะลาป่วย)"` : "";
         daysHTML += `
-          <label class="leave-day-item ${isChecked ? 'active' : ''}" id="leave_day_label_${d}">
+          <label class="leave-day-item ${isChecked ? 'active' : ''} ${isBlocked ? 'leave-day-blocked' : ''}" id="leave_day_label_${d}"${blockedTitle}>
             <input type="checkbox" name="leaveDayCheckbox" value="${d}" ${isChecked ? 'checked' : ''} onchange="onLeaveDayCheckboxChange(this, ${d})">
-            <span>${dayName} ${d} ${mShort}</span>
+            <span>${dayName} ${d} ${mShort}${isBlocked ? ' 🔒' : ''}</span>
           </label>
         `;
       });
       if (daysContainer) {
         daysContainer.innerHTML = daysHTML || `<div style="color:#94a3b8; font-size:12px;">ไม่มีวันที่ในสัปดาห์นี้</div>`;
       }
-      updateLeaveDaysSummary();
 
       if (currentLeave) {
         const datesStr = currentLeave.datesText ? ` [${currentLeave.datesText}]` : "";
@@ -349,6 +466,8 @@
         if (noteInput) noteInput.value = "";
         if (delBtn) delBtn.style.display = "none";
       }
+
+      updateLeaveDaysSummary();
     }
 
     function onLeaveDayCheckboxChange(el, day) {
@@ -375,7 +494,11 @@
 
     function updateLeaveDaysSummary() {
       const summaryEl = document.getElementById("leaveModalDaysSummaryText");
-      if (!summaryEl || !currentEditingLeaveSlot) return;
+      const noticeEl = document.getElementById("leaveModalNoLeaveNotice");
+      if (!summaryEl || !currentEditingLeaveSlot) {
+        if (noticeEl) noticeEl.style.display = "none";
+        return;
+      }
       const checkboxes = Array.from(document.querySelectorAll('input[name="leaveDayCheckbox"]:checked'));
       const selectedDays = checkboxes.map(cb => parseInt(cb.value, 10)).sort((a, b) => a - b);
       const totalDays = currentEditingLeaveSlot.weekDays.length;
@@ -387,6 +510,43 @@
       } else {
         const datesStr = formatLeaveDatesLabel(selectedDays, false, currentEditingLeaveSlot.month);
         summaryEl.innerHTML = `<span style="color:#0284c7; font-weight:600;">📅 ลาเฉพาะวัน: <strong>${datesStr}</strong> (${selectedDays.length} วัน)</span>`;
+      }
+
+      // Show dynamic notice when selected days include a closed (ห้ามลา) date
+      if (noticeEl) {
+        const blockedDays = (typeof getMonthNoLeaveDays === "function")
+          ? getMonthNoLeaveDays(currentEditingLeaveSlot.yearAD, currentEditingLeaveSlot.month)
+          : [];
+        const conflictDays = selectedDays.filter(d => blockedDays.includes(d));
+        if (conflictDays.length > 0) {
+          let selectedType = "ลาพักร้อน";
+          const radios = document.getElementsByName("leaveTypeRadio");
+          for (let r of radios) { if (r.checked) selectedType = r.value; }
+          const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) ||
+                          (typeof currentUser !== "undefined" && currentUser && currentUser.role === "ADMIN");
+          const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[currentEditingLeaveSlot.month])
+            ? THAI_MONTHS_SHORT[currentEditingLeaveSlot.month] : "";
+
+          noticeEl.style.display = "block";
+          if (isAdmin) {
+            noticeEl.style.background = "#eff6ff";
+            noticeEl.style.border = "1px solid #93c5fd";
+            noticeEl.style.color = "#1e40af";
+            noticeEl.innerHTML = `👑 <strong>วันที่ ${conflictDays.join(", ")} ${mShort}</strong> ถูกปิดการลา (ห้ามลา) — หัวหน้างานสามารถบันทึกได้ทุกประเภทการลา`;
+          } else if (selectedType === "ลาป่วย") {
+            noticeEl.style.background = "#f0fdf4";
+            noticeEl.style.border = "1px solid #86efac";
+            noticeEl.style.color = "#166534";
+            noticeEl.innerHTML = `✅ <strong>วันที่ ${conflictDays.join(", ")} ${mShort}</strong> ปิดการลาทั่วไป แต่ประเภท <strong>🤒 ลาป่วย</strong> สามารถบันทึกได้ตามปกติ`;
+          } else {
+            noticeEl.style.background = "#fff1f2";
+            noticeEl.style.border = "1px solid #fda4af";
+            noticeEl.style.color = "#9f1239";
+            noticeEl.innerHTML = `🔒 <strong>วันที่ ${conflictDays.join(", ")} ${mShort}</strong> ถูกหัวหน้างานปิดการลา (ห้ามลา) — สามารถบันทึกได้เฉพาะ <strong>🤒 ลาป่วย</strong> เท่านั้น`;
+          }
+        } else {
+          noticeEl.style.display = "none";
+        }
       }
     }
 
@@ -404,6 +564,20 @@
       if (!currentEditingLeaveSlot) return;
       const { yearAD, month, slotKey, agentName, weekDays } = currentEditingLeaveSlot;
 
+      const isAdminUser = (typeof isAdminMode !== "undefined" && isAdminMode) || (currentUser && currentUser.role === "ADMIN");
+      const isSelf = (typeof isCurrentUserAgent === "function") ? isCurrentUserAgent(agentName) : (agentName === currentUser.username);
+      if (!isAdminUser && !isSelf) {
+        const myName = currentUser.nameTH || currentUser.username;
+        showToast(`⚠️ ท่านสามารถบันทึกการลาเฉพาะของตนเอง (คุณ${myName}) เท่านั้น`);
+        return;
+      }
+
+      if (!isAdminUser && isMonthBeyondAdvanceLimit(yearAD, month, 4)) {
+        const b = getLeaveAdvanceMonthBounds(false);
+        showToast(`🔒 สมาชิกทั่วไปสามารถแจ้งลงลาล่วงหน้าได้สูงสุด 4 เดือน (ถึงเดือน ${THAI_MONTHS[b.maxMonth]} ${b.maxYear + 543})`);
+        return;
+      }
+
       const checkboxes = Array.from(document.querySelectorAll('input[name="leaveDayCheckbox"]:checked'));
       const selectedDays = checkboxes.map(cb => parseInt(cb.value, 10)).sort((a, b) => a - b);
       if (selectedDays.length === 0) {
@@ -411,22 +585,23 @@
         return;
       }
 
-      const isAdminUser = (typeof isAdminMode !== "undefined" && isAdminMode) || (currentUser && currentUser.role === "ADMIN");
-      if (!isAdminUser && typeof getMonthNoLeaveDays === "function") {
-        const blockedDays = getMonthNoLeaveDays(yearAD, month);
-        const conflictDays = selectedDays.filter(d => blockedDays.includes(d));
-        if (conflictDays.length > 0) {
-          const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
-          showToast(`🚫 วันที่ ${conflictDays.join(", ")} ${mShort} ถูกหัวหน้างานกำหนดเป็นวัน "ห้ามลา"`);
-          return;
-        }
-      }
-
       let selectedType = "ลาพักร้อน";
       const radios = document.getElementsByName("leaveTypeRadio");
       for (let r of radios) {
         if (r.checked) selectedType = r.value;
       }
+
+      // กฎห้ามลา: Admin ปิดวันไหนก็ได้ ยกเว้น "ลาป่วย" ที่สมาชิกทั่วไปยังสามารถลงได้
+      if (!isAdminUser && selectedType !== "ลาป่วย" && typeof getMonthNoLeaveDays === "function") {
+        const blockedDays = getMonthNoLeaveDays(yearAD, month);
+        const conflictDays = selectedDays.filter(d => blockedDays.includes(d));
+        if (conflictDays.length > 0) {
+          const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
+          showToast(`🔒 วันที่ ${conflictDays.join(", ")} ${mShort} ถูกปิดการลา (ห้ามลา) — สามารถลงได้เฉพาะ "🤒 ลาป่วย" เท่านั้น`);
+          return;
+        }
+      }
+
       const note = document.getElementById("leaveModalNoteInput").value.trim();
 
       const isAllWeek = selectedDays.length === weekDays.length;
@@ -445,13 +620,15 @@
       });
 
       closeLeaveRecordModal();
+      if (typeof syncLeaveCalendarMonth === "function") syncLeaveCalendarMonth(yearAD, month);
       renderMasterWeekdayTable();
       renderMasterHolidayTable();
       renderIndividualCards();
       if (typeof renderLeaveSummaryTab === "function") renderLeaveSummaryTab();
       if (typeof updateBadgesAndTitles === "function") updateBadgesAndTitles();
-      showToast(`✅ บันทึกสถานะ ${selectedType} (${datesText}) ของคุณ${agentName} เรียบร้อยแล้ว`);
-      saveScheduleToCloud(`บันทึกการลา: ${agentName} (${selectedType} ${datesText}) โดย ${opName}`);
+      const savedMonthLabel = (typeof THAI_MONTHS !== "undefined" && THAI_MONTHS[month]) ? `${THAI_MONTHS[month]} ${yearAD + 543}` : "";
+      showToast(`✅ บันทึกสถานะ ${selectedType} (${datesText} • ${savedMonthLabel}) ของคุณ${agentName} เรียบร้อยแล้ว`);
+      saveScheduleToCloud(`บันทึกการลา: ${agentName} (${selectedType} ${datesText} ${savedMonthLabel}) โดย ${opName}`);
     }
 
     function deleteCurrentSlotLeave() {
@@ -462,9 +639,17 @@
       }
       if (!currentEditingLeaveSlot) return;
       const { yearAD, month, slotKey, agentName } = currentEditingLeaveSlot;
+      const isAdminUser = (typeof isAdminMode !== "undefined" && isAdminMode) || (currentUser && currentUser.role === "ADMIN");
+      const isSelf = (typeof isCurrentUserAgent === "function") ? isCurrentUserAgent(agentName) : (agentName === currentUser.username);
+      if (!isAdminUser && !isSelf) {
+        const myName = currentUser.nameTH || currentUser.username;
+        showToast(`⚠️ ท่านสามารถยกเลิกการลาเฉพาะของตนเอง (คุณ${myName}) เท่านั้น`);
+        return;
+      }
 
       setSlotLeave(yearAD, month, slotKey, null);
       closeLeaveRecordModal();
+      if (typeof syncLeaveCalendarMonth === "function") syncLeaveCalendarMonth(yearAD, month);
       renderMasterWeekdayTable();
       renderMasterHolidayTable();
       renderIndividualCards();

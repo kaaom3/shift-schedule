@@ -67,11 +67,13 @@
         statCurEl.innerText = (swapHistory || []).length;
       }
 
-      // Update monthly leave badge count (total leave days in month)
+      // Update monthly leave badge count (total leave days in active leave calendar month)
       const leaveBadge = document.getElementById("leaveTabBadge");
       if (leaveBadge && typeof collectMonthLeaveRecords === "function") {
-        const yearAD = parseInt(document.getElementById("yearSelect").value, 10);
-        const recs = collectMonthLeaveRecords(yearAD, month);
+        const activeM = (typeof getLeaveCalendarActiveMonth === "function")
+          ? getLeaveCalendarActiveMonth()
+          : { yearAD: parseInt(document.getElementById("yearSelect").value, 10), month };
+        const recs = collectMonthLeaveRecords(activeM.yearAD, activeM.month);
         const totalLeaveDays = recs.reduce((sum, r) => sum + (r.dayCount || 0), 0);
         leaveBadge.innerText = totalLeaveDays;
       }

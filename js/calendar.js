@@ -599,6 +599,10 @@
       swapHistory = mData.swapHistory || [];
       currentlyLoadedMonthKey = key;
 
+      if (typeof syncLeaveCalendarMonth === "function") {
+        syncLeaveCalendarMonth(yearAD, month);
+      }
+
       renderAllViews();
     }
 
@@ -628,16 +632,49 @@
 
       const nextKey = `${nextYearAD}-${nextMonth}`;
       const prevNextEntry = monthSchedules[nextKey] || {};
+
+      // Re-bind any advance leaves booked earlier (up to 4 months ahead) onto each agent's new shift slot
+      const reboundLeaves = {};
+      if (prevNextEntry.leaves && typeof prevNextEntry.leaves === "object") {
+        Object.entries(prevNextEntry.leaves).forEach(([oldKey, lv]) => {
+          if (!lv) return;
+          const parts = oldKey.split("_");
+          if (parts[0] === "W" && lv.agent) {
+            let targetWIdx = parseInt(parts[1], 10);
+            if (Array.isArray(lv.dates) && lv.dates.length > 0 && typeof findWeekIndexForDay === "function") {
+              targetWIdx = findWeekIndexForDay(currentSchedule, lv.dates[0]);
+            }
+            const wk = currentSchedule.weeks && currentSchedule.weeks[targetWIdx];
+            let newKey = oldKey;
+            if (wk && Array.isArray(wk.assignments)) {
+              for (let c = 0; c < wk.assignments.length; c++) {
+                const sIdx = (wk.assignments[c] || []).indexOf(lv.agent);
+                if (sIdx !== -1) {
+                  newKey = `W_${targetWIdx}_${c}_${sIdx}`;
+                  break;
+                }
+              }
+            }
+            reboundLeaves[newKey] = lv;
+          } else {
+            reboundLeaves[oldKey] = lv;
+          }
+        });
+      }
+
       monthSchedules[nextKey] = {
         ...prevNextEntry,
         schedule: currentSchedule,
         originalSchedule: originalSchedule,
         swapHistory: [],
-        leaves: prevNextEntry.leaves || {},
+        leaves: reboundLeaves,
         dailySwaps: prevNextEntry.dailySwaps || [],
         noLeaveDays: Array.isArray(prevNextEntry.noLeaveDays) ? prevNextEntry.noLeaveDays : []
       };
       currentlyLoadedMonthKey = nextKey;
+      if (typeof syncLeaveCalendarMonth === "function") {
+        syncLeaveCalendarMonth(nextYearAD, nextMonth);
+      }
 
       document.getElementById("yearSelect").value = nextYearAD;
       document.getElementById("monthSelect").value = nextMonth;
