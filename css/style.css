@@ -3261,18 +3261,8 @@
 }
 
 .leave-cal-table tbody td.lc-cell-noleave:hover {
-  box-shadow: inset 0 0 0 1.5px #e11d48;
-}
-
-.leave-cal-table tbody td.lc-cell-noleave:hover::after {
-  content: "🤒";
-  font-size: 11px;
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 241, 242, 0.85);
+  box-shadow: inset 0 0 0 1.5px #64748b;
+  filter: brightness(0.96);
 }
 
 /* Empty Working Day Cell */

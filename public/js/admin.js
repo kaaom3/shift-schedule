@@ -436,7 +436,7 @@
         const dayName = THAI_DAY_NAMES_SHORT[dt.getDay()] || "";
         const isChecked = checkedDays.includes(d);
         const isBlocked = noLeaveDays.includes(d);
-        const blockedTitle = isBlocked ? ` title="วันที่ ${d} ${mShort} ปิดการลา (อนุญาตเฉพาะลาป่วย)"` : "";
+        const blockedTitle = isBlocked ? ` title="วันที่ ${d} ${mShort} ห้ามลา"` : "";
         daysHTML += `
           <label class="leave-day-item ${isChecked ? 'active' : ''} ${isBlocked ? 'leave-day-blocked' : ''}" id="leave_day_label_${d}"${blockedTitle}>
             <input type="checkbox" name="leaveDayCheckbox" value="${d}" ${isChecked ? 'checked' : ''} onchange="onLeaveDayCheckboxChange(this, ${d})">
@@ -527,22 +527,20 @@
           const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[currentEditingLeaveSlot.month])
             ? THAI_MONTHS_SHORT[currentEditingLeaveSlot.month] : "";
 
-          noticeEl.style.display = "block";
           if (isAdmin) {
+            noticeEl.style.display = "block";
             noticeEl.style.background = "#eff6ff";
             noticeEl.style.border = "1px solid #93c5fd";
             noticeEl.style.color = "#1e40af";
             noticeEl.innerHTML = `👑 <strong>วันที่ ${conflictDays.join(", ")} ${mShort}</strong> ถูกปิดการลา (ห้ามลา) — หัวหน้างานสามารถบันทึกได้ทุกประเภทการลา`;
           } else if (selectedType === "ลาป่วย") {
-            noticeEl.style.background = "#f0fdf4";
-            noticeEl.style.border = "1px solid #86efac";
-            noticeEl.style.color = "#166534";
-            noticeEl.innerHTML = `✅ <strong>วันที่ ${conflictDays.join(", ")} ${mShort}</strong> ปิดการลาทั่วไป แต่ประเภท <strong>🤒 ลาป่วย</strong> สามารถบันทึกได้ตามปกติ`;
+            noticeEl.style.display = "none";
           } else {
+            noticeEl.style.display = "block";
             noticeEl.style.background = "#fff1f2";
             noticeEl.style.border = "1px solid #fda4af";
             noticeEl.style.color = "#9f1239";
-            noticeEl.innerHTML = `🔒 <strong>วันที่ ${conflictDays.join(", ")} ${mShort}</strong> ถูกหัวหน้างานปิดการลา (ห้ามลา) — สามารถบันทึกได้เฉพาะ <strong>🤒 ลาป่วย</strong> เท่านั้น`;
+            noticeEl.innerHTML = `🔒 <strong>วันที่ ${conflictDays.join(", ")} ${mShort}</strong> ถูกหัวหน้างานปิดการลา (ห้ามลา)`;
           }
         } else {
           noticeEl.style.display = "none";
@@ -597,7 +595,7 @@
         const conflictDays = selectedDays.filter(d => blockedDays.includes(d));
         if (conflictDays.length > 0) {
           const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
-          showToast(`🔒 วันที่ ${conflictDays.join(", ")} ${mShort} ถูกปิดการลา (ห้ามลา) — สามารถลงได้เฉพาะ "🤒 ลาป่วย" เท่านั้น`);
+          showToast(`🔒 วันที่ ${conflictDays.join(", ")} ${mShort} ถูกปิดการลา (ห้ามลา) ไม่สามารถลง${selectedType}ได้`);
           return;
         }
       }

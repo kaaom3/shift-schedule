@@ -3270,11 +3270,11 @@
         if (isAdmin) {
           classes.push("lc-date-admin-toggle");
           const tip = dm.isNoLeave
-            ? `วันที่ ${dm.day} ${mShort} (ปิดการลา - ยกเว้นลาป่วย) — คลิกเพื่อเปิดให้ลาได้ปกติ`
-            : `วันที่ ${dm.day} ${mShort} — คลิกเพื่อปิดการลา (ห้ามลา ยกเว้นลาป่วย)`;
+            ? `วันที่ ${dm.day} ${mShort} (ห้ามลา) — คลิกเพื่อเปิดให้ลาได้ปกติ`
+            : `วันที่ ${dm.day} ${mShort} — คลิกเพื่อปิดการลา (ห้ามลา)`;
           attr = ` onclick="toggleNoLeaveDay(${dm.day})" title="${escapeHtml(tip)}"`;
         } else if (dm.isNoLeave) {
-          attr = ` title="วันที่ ${dm.day} ${mShort} — ปิดการลา (อนุญาตเฉพาะ 🤒 ลาป่วย)"`;
+          attr = ` title="วันที่ ${dm.day} ${mShort} — ห้ามลา"`;
         }
         const lockDot = dm.isNoLeave ? `<span class="lc-th-lock-dot">🔒</span>` : "";
         headHtml += `<th class="${classes.join(" ")}"${attr}>${dm.day}${lockDot}</th>`;
@@ -3321,7 +3321,7 @@
             bodyHtml += `<td class="lc-cell-holiday" title="วันหยุด (${dm.dowShort} ${dm.day} ${mShort})${dm.isNoLeave ? ' • ปิดการลา' : ''}"></td>`;
           } else if (dm.isNoLeave) {
             const watermark = (aIdx === midRowIdx) ? `<span class="lc-noleave-watermark">ห้ามลา</span>` : "";
-            bodyHtml += `<td class="lc-cell-noleave" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="วันที่ ${dm.day} ${mShort} — ปิดการลา (คลิกเพื่อลง 🤒 ลาป่วย ได้)">${watermark}</td>`;
+            bodyHtml += `<td class="lc-cell-noleave" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="วันที่ ${dm.day} ${mShort} — ห้ามลา">${watermark}</td>`;
           } else {
             bodyHtml += `<td class="lc-cell-empty" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="คลิกเพื่อลงลาให้คุณ${escapeHtml(thName)} วันที่ ${dm.day} ${mShort}"></td>`;
           }
@@ -3380,10 +3380,10 @@
       }
       renderLeaveSummaryTab();
       showToast(added
-        ? `🔒 ปิดการลาวันที่ ${day} ${mShort} เรียบร้อยแล้ว (ยังอนุญาตเฉพาะ 🤒 ลาป่วย)`
+        ? `🔒 ปิดการลา (ห้ามลา) วันที่ ${day} ${mShort} เรียบร้อยแล้ว`
         : `✅ เปิดให้ลงลาวันที่ ${day} ${mShort} ได้ตามปกติแล้ว`);
       if (typeof saveScheduleToCloud === "function") {
-        saveScheduleToCloud(added ? `ปิดการลา (ห้ามลา ยกเว้นลาป่วย): ${day} ${mShort} ${yearAD + 543}` : `เปิดการลาปกติ: ${day} ${mShort} ${yearAD + 543}`);
+        saveScheduleToCloud(added ? `ปิดการลา (ห้ามลา): ${day} ${mShort} ${yearAD + 543}` : `เปิดการลาปกติ: ${day} ${mShort} ${yearAD + 543}`);
       }
     }
 
@@ -3462,13 +3462,12 @@
         }
       });
 
-      // If non-admin clicks a closed (ห้ามลา) day, auto-select "ลาป่วย" so they can submit sick leave directly!
+      // If non-admin clicks a closed (ห้ามลา) day, silently pre-select "ลาป่วย" so sick leave still works smoothly
       if (!isAdmin && isClosedDay && !hadExistingLeave) {
         const radios = document.getElementsByName("leaveTypeRadio");
         for (let r of radios) {
           r.checked = (r.value === "ลาป่วย");
         }
-        showToast(`🤒 วันที่ ${day} ${mShort} ปิดการลาทั่วไป — ระบบเลือก "ลาป่วย" ให้อัตโนมัติ`);
       }
 
       if (typeof updateLeaveDaysSummary === "function") updateLeaveDaysSummary();
