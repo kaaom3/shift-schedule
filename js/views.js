@@ -3285,7 +3285,31 @@
       // Highlight selected user if filtered
       const selectedFilterAgent = (document.getElementById("leaveSummaryAgentFilter") && document.getElementById("leaveSummaryAgentFilter").value) || "ALL";
       const activeHighlight = (selectedFilterAgent !== "ALL") ? selectedFilterAgent : (typeof highlightedAgent !== "undefined" ? highlightedAgent : "ALL");
-      const midRowIdx = Math.max(0, Math.floor((grid.agentsList.length - 1) / 2));
+
+      // Pick the midpoint of the longest contiguous empty span in each closed column for a crisp vertical "ห้ามลา" pill
+      const noLeaveWatermarkRow = {};
+      grid.dayMeta.forEach(dm => {
+        if (!dm.isNoLeave || dm.isHoliday) return;
+        let bestStart = -1, bestLen = 0, curStart = -1, curLen = 0;
+        grid.agentsList.forEach((ag, idx) => {
+          if (!grid.dayOrderMap[dm.day][ag]) {
+            if (curStart === -1) curStart = idx;
+            curLen++;
+            if (curLen > bestLen) {
+              bestLen = curLen;
+              bestStart = curStart;
+            }
+          } else {
+            curStart = -1;
+            curLen = 0;
+          }
+        });
+        if (bestStart !== -1 && bestLen >= 3) {
+          noLeaveWatermarkRow[dm.day] = bestStart + Math.floor((bestLen - 1) / 2);
+        } else if (bestStart !== -1) {
+          noLeaveWatermarkRow[dm.day] = bestStart;
+        }
+      });
 
       // 2. Build TBODY (All 20 agents with No., Clean Thai Name, Floating Leave Badges, Blush Holidays & Hatched No-Leave)
       let bodyHtml = "";
@@ -3320,8 +3344,10 @@
           } else if (dm.isHoliday) {
             bodyHtml += `<td class="lc-cell-holiday" title="วันหยุด (${dm.dowShort} ${dm.day} ${mShort})${dm.isNoLeave ? ' • ปิดการลา' : ''}"></td>`;
           } else if (dm.isNoLeave) {
-            const watermark = (aIdx === midRowIdx) ? `<span class="lc-noleave-watermark">ห้ามลา</span>` : "";
-            bodyHtml += `<td class="lc-cell-noleave" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="วันที่ ${dm.day} ${mShort} — ห้ามลา">${watermark}</td>`;
+            const showWm = (noLeaveWatermarkRow[dm.day] === aIdx);
+            const watermark = showWm ? `<span class="lc-noleave-watermark">⊘ ห้ามลา</span>` : "";
+            const wmCls = showWm ? "lc-cell-noleave lc-has-watermark" : "lc-cell-noleave";
+            bodyHtml += `<td class="${wmCls}" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="วันที่ ${dm.day} ${mShort} — ห้ามลา">${watermark}</td>`;
           } else {
             bodyHtml += `<td class="lc-cell-empty" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="คลิกเพื่อลงลาให้คุณ${escapeHtml(thName)} วันที่ ${dm.day} ${mShort}"></td>`;
           }

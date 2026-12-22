@@ -3233,7 +3233,7 @@
   border-bottom-color: #f2d6d9;
 }
 
-/* No-Leave Blackout Column — Soft Diagonal Hatch + Mid-Column "ห้ามลา" Watermark */
+/* No-Leave Blackout Column — Soft Diagonal Hatch + Crisp Vertical "ห้ามลา" Pill */
 .leave-cal-table tbody td.lc-cell-noleave {
   background: repeating-linear-gradient(
     -45deg,
@@ -3249,15 +3249,33 @@
   transition: filter 0.15s ease;
 }
 
+.leave-cal-table tbody td.lc-cell-noleave.lc-has-watermark {
+  overflow: visible;
+  z-index: 2;
+}
+
 .lc-noleave-watermark {
-  display: inline-block;
-  font-size: 8.5px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(51, 65, 85, 0.94), rgba(30, 41, 59, 0.94));
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 3px 10px rgba(15, 29, 52, 0.24);
+  font-size: 12.5px;
   font-weight: 800;
-  color: #475569;
-  letter-spacing: -0.3px;
-  line-height: 1;
+  letter-spacing: 0.8px;
+  line-height: 1.1;
   white-space: nowrap;
   pointer-events: none;
+  z-index: 3;
 }
 
 .leave-cal-table tbody td.lc-cell-noleave:hover {
@@ -3296,6 +3314,8 @@
   padding: 2px !important;
   cursor: pointer;
   background: #ffffff;
+  position: relative;
+  z-index: 4;
 }
 
 .leave-cal-table tbody td.lc-cell-leave.lc-on-noleave {
