@@ -684,18 +684,69 @@
     <!-- TAB 5: ตารางสรุปภาพรวมการลาประจำเดือน (Monthly Leave Summary) -->
     <section id="leaveSummaryTab" class="panel">
 
-      <!-- Card 0 (MAIN): ตารางการลา ประจำเดือน แบบปฏิทินรายวัน 1-31 (Calendar Matrix Grid) -->
+      <!-- Card 0 (MAIN): ตารางสรุปการลาพนักงาน ประจำเดือน แบบปฏิทินรายวัน 1-31 (Executive Corporate Matrix) -->
       <div class="card leave-cal-card">
-        <div class="leave-cal-top-accent"></div>
         <div class="leave-cal-top-bar">
+          <!-- Top-Left: Icon + Title + Subtitle + Legend Pills -->
           <div class="leave-cal-title-block">
-            <div class="leave-cal-title-row">
-              <h2 class="leave-cal-main-title" id="leaveCalMainTitle">ตารางการลา ประจำเดือนธันวาคม 2569</h2>
-              <span class="leave-cal-advance-pill" id="leaveCalAdvanceBadge">✨ ลาล่วงหน้าได้สูงสุด 4 เดือน</span>
+            <div class="leave-cal-brand-row">
+              <div class="leave-cal-doc-icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="6" y="7" width="30" height="36" rx="4" fill="#efe2c4" stroke="#162c46" stroke-width="2.4"/>
+                  <rect x="14" y="4" width="14" height="6" rx="2.5" fill="#d8b467" stroke="#162c46" stroke-width="2.2"/>
+                  <circle cx="21" cy="18.5" r="4.2" fill="#ffffff" stroke="#162c46" stroke-width="2"/>
+                  <path d="M13.5 28.5C13.5 25.2 16.6 23.2 21 23.2C25.4 23.2 28.5 25.2 28.5 28.5" stroke="#162c46" stroke-width="2" stroke-linecap="round"/>
+                  <line x1="12" y1="33.5" x2="24" y2="33.5" stroke="#162c46" stroke-width="2" stroke-linecap="round"/>
+                  <line x1="12" y1="38" x2="22" y2="38" stroke="#162c46" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="35.5" cy="35.5" r="8.5" fill="#d8b467" stroke="#162c46" stroke-width="2.2"/>
+                  <path d="M31.8 35.6L34.3 38.1L39.4 33" stroke="#162c46" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="leave-cal-heading-text">
+                <h2 class="leave-cal-main-title" id="leaveCalMainTitle">ตารางสรุปการลาพนักงาน ประจำเดือนธันวาคม 2569</h2>
+                <div class="leave-cal-subtitle">ฝ่ายปฏิบัติการตารางเวรและบริหารงานทั่วไป • แผนกสรุปวันลาและเวลาปฏิบัติงาน</div>
+              </div>
             </div>
 
-            <!-- Month Switcher (Up to +4 Months Ahead for Staff, Unlimited for Admin) -->
-            <div class="leave-cal-month-nav no-print">
+            <div class="leave-cal-legend-row">
+              <span class="leave-cal-legend-pill pill-vacation">
+                <span class="lc-legend-icon icon-vacation">🏖</span> ลาพักร้อน
+              </span>
+              <span class="leave-cal-legend-pill pill-business">
+                <span class="lc-legend-icon icon-business">📋</span> ลากิจ
+              </span>
+              <span class="leave-cal-legend-pill pill-sick">
+                <span class="lc-legend-icon icon-sick">🤒</span> ลาป่วย
+              </span>
+              <span class="leave-cal-legend-pill pill-training">
+                <span class="lc-legend-icon icon-training">🎓</span> อบรม
+              </span>
+              <span class="leave-cal-legend-pill pill-holiday">
+                <span class="lc-legend-icon icon-holiday">📅</span> วันหยุดประจำสัปดาห์ / วันหยุดนักขัตฤกษ์
+              </span>
+              <span class="leave-cal-legend-pill pill-noleave" title="วันที่หัวหน้างานปิดการลา">
+                <span class="lc-legend-icon icon-noleave">⊘</span> ห้ามลา / ช่วงเวลาห้ามลา
+              </span>
+            </div>
+          </div>
+
+          <!-- Top-Right: Gold-Topped Holiday Info Card -->
+          <div class="leave-cal-right-block">
+            <div class="leave-cal-holidays-card">
+              <div class="leave-cal-holidays-card-accent"></div>
+              <div class="leave-cal-holidays-card-body">
+                <div class="leave-cal-holidays-title" id="leaveCalHolidaysTitle">วันหยุดประจำเดือน ธันวาคม 2569</div>
+                <div class="leave-cal-holidays-list" id="leaveCalHolidaysList"></div>
+                <div class="leave-cal-holidays-footnote">• วันหยุดเสาร์-อาทิตย์ และวันหยุดนักขัตฤกษ์แสดงแถบสีแดง</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Month Switcher & Action Bar (No-Print) -->
+        <div class="leave-cal-toolbar no-print">
+          <div class="leave-cal-toolbar-left">
+            <div class="leave-cal-month-nav">
               <button type="button" class="lc-nav-btn" id="leaveCalPrevBtn" onclick="stepLeaveCalMonth(-1)" title="เดือนก่อนหน้า">◀ เดือนก่อน</button>
               <div class="lc-month-select-wrap">
                 <span>🗓️</span>
@@ -703,44 +754,42 @@
               </div>
               <button type="button" class="lc-nav-btn" id="leaveCalNextBtn" onclick="stepLeaveCalMonth(1)" title="เดือนถัดไป">เดือนถัดไป ▶</button>
             </div>
-
-            <div class="leave-cal-legend-row">
-              <span class="leave-cal-legend-title">คีย์ประเภทการขาดงาน</span>
-              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-holiday"></span> วันหยุด</span>
-              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-vacation"></span> ลาพักร้อน</span>
-              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-business"></span> ลากิจ</span>
-              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-sick"></span> ลาป่วย</span>
-              <span class="leave-cal-legend-item"><span class="leave-cal-swatch swatch-training"></span> อบรม</span>
-              <span class="leave-cal-legend-item" title="วันที่หัวหน้างานปิดการลา"><span class="leave-cal-swatch swatch-noleave"></span> 🔒 ห้ามลา</span>
-            </div>
+            <span class="leave-cal-advance-pill" id="leaveCalAdvanceBadge">✨ ลาล่วงหน้าได้สูงสุด 4 เดือน</span>
+            <span class="admin-only lc-admin-hint-pill">👑 Admin: คลิกเลขวันที่ (1-31) เพื่อปิด/เปิดวัน "ห้ามลา"</span>
           </div>
-          <div class="leave-cal-right-block">
-            <div class="leave-cal-holidays-list" id="leaveCalHolidaysList"></div>
-            <div class="leave-cal-actions no-print">
-              <button class="btn btn-outline btn-sm lc-action-btn lc-btn-line" onclick="copyMonthlyLeaveSummaryLine()" title="คัดลอกสรุปการลาประจำเดือนสำหรับส่งใน LINE">
-                📋 คัดลอกสรุป LINE
-              </button>
-              <button class="btn btn-outline btn-sm lc-action-btn lc-btn-excel" onclick="exportLeaveCalendarExcel()" title="ส่งออกไฟล์ Excel ตารางการลาของเดือนที่แสดง">
-                📥 ส่งออก Excel
-              </button>
-              <button class="btn btn-outline btn-sm lc-action-btn lc-btn-add" onclick="openDirectLeaveModal()">
-                ➕ แจ้งลงลา
-              </button>
-            </div>
+          <div class="leave-cal-actions">
+            <button class="btn btn-outline btn-sm lc-action-btn lc-btn-line" onclick="copyMonthlyLeaveSummaryLine()" title="คัดลอกสรุปการลาประจำเดือนสำหรับส่งใน LINE">
+              📋 คัดลอกสรุป LINE
+            </button>
+            <button class="btn btn-outline btn-sm lc-action-btn lc-btn-excel" onclick="exportLeaveCalendarExcel()" title="ส่งออกไฟล์ Excel ตารางการลาของเดือนที่แสดง">
+              📥 ส่งออก Excel
+            </button>
+            <button class="btn btn-outline btn-sm lc-action-btn lc-btn-add" onclick="openDirectLeaveModal()">
+              ➕ แจ้งลงลา
+            </button>
           </div>
         </div>
 
-        <div class="card-body" style="padding: 12px 16px 16px 16px;">
-          <div class="leave-cal-hint-bar no-print">
-            <span>💡 <strong>คลิกช่องวันทำงาน</strong> เพื่อลงลา (ล่วงหน้าสูงสุด 4 เดือน) • <strong>วันปิดการลา (สีเทา)</strong> ยังลง <strong>🤒 ลาป่วย</strong> ได้ • <strong>คลิกช่องสี</strong> เพื่อแก้ไข</span>
-            <span class="admin-only lc-admin-hint-pill">👑 Admin: คลิกเลขวันที่ (1-31) บนหัวตารางเพื่อปิด/เปิดวัน "ห้ามลา" ได้ทุกวัน</span>
-          </div>
+        <div class="card-body leave-cal-body">
           <div class="table-responsive leave-cal-scroll">
             <table class="leave-cal-table" id="leaveCalendarMatrixTable">
+              <colgroup id="leaveCalendarColgroup"></colgroup>
               <thead id="leaveCalendarMatrixHead"></thead>
               <tbody id="leaveCalendarMatrixBody"></tbody>
               <tfoot id="leaveCalendarMatrixFoot"></tfoot>
             </table>
+          </div>
+
+          <div class="leave-cal-bottom-meta">
+            <div class="leave-cal-bottom-note">
+              <strong>หมายเหตุ:</strong> ตารางสรุปเพื่อการตรวจสอบเวลาทำงานและการคำนวณเบี้ยเลี้ยง/สวัสดิการ
+              <span class="no-print" style="color:#64748b; margin-left:6px;">(💡 คลิกช่องว่างเพื่อแจ้งลงลา • คลิกป้ายเลขเพื่อแก้ไข)</span>
+            </div>
+            <div class="leave-cal-signoffs">
+              <span>ผู้จัดทำ: <span class="lc-sign-line"></span></span>
+              <span>ผู้ตรวจสอบ: <span class="lc-sign-line"></span></span>
+              <span>ผู้อนุมัติ: <span class="lc-sign-line"></span></span>
+            </div>
           </div>
         </div>
       </div>

@@ -3208,19 +3208,33 @@
       const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
 
       const titleEl = document.getElementById("leaveCalMainTitle");
-      if (titleEl) titleEl.innerText = `ตารางการลา ประจำเดือน${monthName} ${yearTH}`;
+      if (titleEl) titleEl.innerText = `ตารางสรุปการลาพนักงาน ประจำเดือน${monthName} ${yearTH}`;
+
+      const holTitleEl = document.getElementById("leaveCalHolidaysTitle");
+      if (holTitleEl) holTitleEl.innerText = `วันหยุดประจำเดือน ${monthName} ${yearTH}`;
 
       const grid = buildLeaveCalendarGridData(yearAD, month, precomputedRecords);
 
-      // Holiday notes box on top-right
+      // Set exact column widths via <colgroup> so sticky cols stay exact and 1-31 day cols split equally
+      const colgroupEl = document.getElementById("leaveCalendarColgroup");
+      if (colgroupEl) {
+        let cgHtml = `<col style="width:46px;"><col style="width:176px;">`;
+        for (let d = 0; d < grid.daysInMonth; d++) {
+          cgHtml += `<col>`;
+        }
+        cgHtml += `<col style="width:56px;">`;
+        colgroupEl.innerHTML = cgHtml;
+      }
+
+      // Holiday notes box on top-right card
       const holListEl = document.getElementById("leaveCalHolidaysList");
       if (holListEl) {
         if (grid.holidayNotesList.length > 0) {
           holListEl.innerHTML = grid.holidayNotesList
-            .map(h => `<div>🗓️ วันที่ ${h.date} ${escapeHtml(h.name)}</div>`)
+            .map(h => `<div>• วันที่ ${h.date} ${escapeHtml(monthName)} ${yearTH} — ${escapeHtml(h.name)}</div>`)
             .join("");
         } else {
-          holListEl.innerHTML = `<div style="color:#64748b; font-weight:600;">✨ ไม่มีวันหยุดนักขัตฤกษ์ในเดือนนี้ (เฉพาะเสาร์-อาทิตย์)</div>`;
+          holListEl.innerHTML = `<div style="color:#64748b;">• ไม่มีวันหยุดนักขัตฤกษ์ในเดือนนี้ (หยุดเสาร์-อาทิตย์ตามปกติ)</div>`;
         }
       }
 
@@ -3230,24 +3244,24 @@
       const monthsAhead = (yearAD * 12 + month) - (nowRef.getFullYear() * 12 + (nowRef.getMonth() + 1));
       const hideFutureShift = !isAdmin && monthsAhead > 2;
 
-      // 1. Build THEAD (3 rows: Banner | DOW | Date 1..31)
+      // 1. Build THEAD (3 rows: Executive Navy Banner | Day-of-Week | Date 1..31)
       let headHtml = `<tr class="lc-banner-row">`;
-      headHtml += `<th class="lc-sticky-name">${escapeHtml(monthName)}</th>`;
-      headHtml += `<th colspan="${grid.daysInMonth}">วันที่ที่ขาดงาน</th>`;
-      headHtml += `<th class="lc-total-col">${yearAD}</th>`;
+      headHtml += `<th rowspan="3" class="lc-sticky-no">ลำดับ</th>`;
+      headHtml += `<th rowspan="3" class="lc-sticky-name">รายชื่อพนักงาน</th>`;
+      headHtml += `<th colspan="${grid.daysInMonth}">วันที่ และวันประจำสัปดาห์ (${escapeHtml(monthName)} ${yearTH})</th>`;
+      headHtml += `<th rowspan="3" class="lc-total-col">รวม<br><span style="font-size:9.5px;font-weight:600;opacity:0.85;">(วัน)</span></th>`;
       headHtml += `</tr>`;
 
       headHtml += `<tr class="lc-dow-row">`;
-      headHtml += `<th class="lc-sticky-name"></th>`;
       grid.dayMeta.forEach(dm => {
-        const cls = dm.isHoliday ? "lc-th-holiday" : "";
+        const cls = dm.isWeekend
+          ? "lc-th-weekend"
+          : (dm.isNoLeave ? "lc-th-noleave-dow" : "");
         headHtml += `<th class="${cls}">${dm.dowShort}</th>`;
       });
-      headHtml += `<th class="lc-total-col"></th>`;
       headHtml += `</tr>`;
 
       headHtml += `<tr class="lc-date-row">`;
-      headHtml += `<th class="lc-sticky-name">ชื่อพนักงาน</th>`;
       grid.dayMeta.forEach(dm => {
         const classes = [];
         if (dm.isNoLeave) classes.push("lc-th-noleave");
@@ -3265,41 +3279,25 @@
         const lockDot = dm.isNoLeave ? `<span class="lc-th-lock-dot">🔒</span>` : "";
         headHtml += `<th class="${classes.join(" ")}"${attr}>${dm.day}${lockDot}</th>`;
       });
-      headHtml += `<th class="lc-total-col">จำนวนวัน:</th>`;
       headHtml += `</tr>`;
       thead.innerHTML = headHtml;
 
-      // Highlight selected user in yellow like reference screenshot
+      // Highlight selected user if filtered
       const selectedFilterAgent = (document.getElementById("leaveSummaryAgentFilter") && document.getElementById("leaveSummaryAgentFilter").value) || "ALL";
       const activeHighlight = (selectedFilterAgent !== "ALL") ? selectedFilterAgent : (typeof highlightedAgent !== "undefined" ? highlightedAgent : "ALL");
+      const midRowIdx = Math.max(0, Math.floor((grid.agentsList.length - 1) / 2));
 
-      const avatarPalette = [
-        "linear-gradient(135deg,#2563eb,#1d4ed8)",
-        "linear-gradient(135deg,#0891b2,#0e7490)",
-        "linear-gradient(135deg,#7c3aed,#6d28d9)",
-        "linear-gradient(135deg,#ea580c,#c2410c)",
-        "linear-gradient(135deg,#059669,#047857)",
-        "linear-gradient(135deg,#db2777,#be185d)",
-        "linear-gradient(135deg,#4f46e5,#4338ca)"
-      ];
-
-      // 2. Build TBODY (All 20 agents with staggered row entrance + 3D pills)
+      // 2. Build TBODY (All 20 agents with No., Clean Thai Name, Floating Leave Badges, Blush Holidays & Hatched No-Leave)
       let bodyHtml = "";
       grid.agentsList.forEach((ag, aIdx) => {
         const thName = (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[ag]) ? AGENT_NAME_MAP[ag] : ag;
         const isHighlighted = activeHighlight !== "ALL" && (ag === activeHighlight || (typeof isSameAgent === "function" && isSameAgent(ag, activeHighlight)));
         const safeAg = ag.replace(/'/g, "\\'");
-        const initials = (ag || "??").slice(0, 2).toUpperCase();
-        const avBg = avatarPalette[aIdx % avatarPalette.length];
-        const rowDelay = Math.min(aIdx * 14, 280);
+        const rowDelay = Math.min(aIdx * 12, 240);
 
         bodyHtml += `<tr style="animation-delay:${rowDelay}ms;">`;
-        bodyHtml += `<td class="lc-sticky-name lc-name-cell ${isHighlighted ? "lc-name-highlighted" : ""}" title="${escapeHtml(thName)} (${escapeHtml(ag)})">
-          <div class="lc-name-inner">
-            <span class="lc-avatar" style="background:${avBg};">${escapeHtml(initials)}</span>
-            <span class="lc-name-text">${escapeHtml(thName)}<span class="lc-name-en">(${escapeHtml(ag)})</span></span>
-          </div>
-        </td>`;
+        bodyHtml += `<td class="lc-sticky-no">${aIdx + 1}</td>`;
+        bodyHtml += `<td class="lc-sticky-name lc-name-cell ${isHighlighted ? "lc-name-highlighted" : ""}" title="${escapeHtml(thName)} (${escapeHtml(ag)})">${escapeHtml(thName)}</td>`;
 
         grid.dayMeta.forEach(dm => {
           const entry = grid.dayOrderMap[dm.day][ag];
@@ -3315,14 +3313,15 @@
               `(ลำดับที่ ${entry.orderNum} ของวันที่ ${dm.day} • คลิกเพื่อแก้ไข)`
             ].filter(Boolean);
             const cellBgClass = dm.isNoLeave ? "lc-cell-leave lc-on-noleave" : "lc-cell-leave";
-            const pillDelay = Math.min(rowDelay + dm.day * 4, 380);
+            const pillDelay = Math.min(rowDelay + dm.day * 3, 340);
             bodyHtml += `<td class="${cellBgClass}" onclick="openLeaveEditFromSummary('${safeKey}')" title="${escapeHtml(tipParts.join(" | "))}">
               <div class="lc-leave-pill lc-pill-${lClass}" style="animation-delay:${pillDelay}ms;">${entry.orderNum}</div>
             </td>`;
           } else if (dm.isHoliday) {
             bodyHtml += `<td class="lc-cell-holiday" title="วันหยุด (${dm.dowShort} ${dm.day} ${mShort})${dm.isNoLeave ? ' • ปิดการลา' : ''}"></td>`;
           } else if (dm.isNoLeave) {
-            bodyHtml += `<td class="lc-cell-noleave" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="วันที่ ${dm.day} ${mShort} — ปิดการลา (คลิกเพื่อลง 🤒 ลาป่วย ได้)"></td>`;
+            const watermark = (aIdx === midRowIdx) ? `<span class="lc-noleave-watermark">ห้ามลา</span>` : "";
+            bodyHtml += `<td class="lc-cell-noleave" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="วันที่ ${dm.day} ${mShort} — ปิดการลา (คลิกเพื่อลง 🤒 ลาป่วย ได้)">${watermark}</td>`;
           } else {
             bodyHtml += `<td class="lc-cell-empty" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="คลิกเพื่อลงลาให้คุณ${escapeHtml(thName)} วันที่ ${dm.day} ${mShort}"></td>`;
           }
@@ -3340,13 +3339,13 @@
       });
       tbody.innerHTML = bodyHtml;
 
-      // 3. Build TFOOT (ผลรวม)
+      // 3. Build TFOOT (ผลรวมการลาประจำวัน (ราย))
       let footHtml = `<tr class="lc-foot-row">`;
-      footHtml += `<td class="lc-sticky-name">📊 ${escapeHtml(monthName)} ผลรวม</td>`;
+      footHtml += `<td colspan="2" class="lc-sticky-foot-label">ผลรวมการลาประจำวัน (ราย)</td>`;
       grid.dayMeta.forEach(dm => {
         const cnt = grid.dailySums[dm.day] || 0;
         const badgeHtml = cnt >= 3
-          ? `<span class="lc-foot-badge lc-foot-high" title="มีผู้ลา ${cnt} คนในวันนี้">${cnt}</span>`
+          ? `<span class="lc-foot-badge lc-foot-high" title="มีผู้ลา ${cnt} รายในวันนี้">${cnt}</span>`
           : (cnt > 0
               ? `<span class="lc-foot-badge lc-foot-has">${cnt}</span>`
               : `<span class="lc-foot-zero">0</span>`);
