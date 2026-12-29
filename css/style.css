@@ -3560,6 +3560,29 @@
   color: #9f1239 !important;
 }
 
+.leave-day-item.leave-day-quota-full {
+  border-color: #fca5a5 !important;
+  background: #fff1f2 !important;
+  color: #9f1239 !important;
+}
+
+.leave-day-item.leave-day-quota-full.active {
+  border-color: #dc2626 !important;
+  background: linear-gradient(135deg, #fee2e2, #fecaca) !important;
+  color: #991b1b !important;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16);
+}
+
+.leave-quota-chip {
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  background: #e2e8f0;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 @media (max-width: 768px) {
   .leave-cal-top-bar {
     padding: 14px 14px 12px 14px;

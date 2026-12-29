@@ -1304,6 +1304,7 @@
           </div>
           <div style="font-size:11.5px; margin-top:6px;" id="leaveModalDaysSummaryText"></div>
           <div id="leaveModalNoLeaveNotice" style="display:none; margin-top:8px; padding:8px 10px; border-radius:6px; font-size:11.5px; line-height:1.45;"></div>
+          <div id="leaveModalQuotaNotice" style="display:none; margin-top:8px; padding:9px 11px; border-radius:8px; font-size:11.5px; line-height:1.5;"></div>
         </div>
 
         <div style="margin-bottom:14px;">
@@ -1311,17 +1312,17 @@
             ประเภทการลา:
           </label>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; background:#f8fafc; border:1px solid var(--border); padding:8px 10px; border-radius:6px; cursor:pointer;">
-              <input type="radio" name="leaveTypeRadio" value="ลาพักร้อน" checked onchange="updateLeaveDaysSummary()">
-              <span>🏖️ ลาพักร้อน</span>
+            <label style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:12.5px; background:#f8fafc; border:1px solid var(--border); padding:8px 10px; border-radius:6px; cursor:pointer;">
+              <span style="display:inline-flex; align-items:center; gap:6px;"><input type="radio" name="leaveTypeRadio" value="ลาพักร้อน" checked onchange="updateLeaveDaysSummary()"><span>🏖️ ลาพักร้อน</span></span>
+              <span class="leave-quota-chip">ไม่เกิน 2 คน/วัน</span>
             </label>
             <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; background:#f8fafc; border:1px solid var(--border); padding:8px 10px; border-radius:6px; cursor:pointer;">
               <input type="radio" name="leaveTypeRadio" value="ลาป่วย" onchange="updateLeaveDaysSummary()">
               <span>🤒 ลาป่วย</span>
             </label>
-            <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; background:#f8fafc; border:1px solid var(--border); padding:8px 10px; border-radius:6px; cursor:pointer;">
-              <input type="radio" name="leaveTypeRadio" value="ลากิจ" onchange="updateLeaveDaysSummary()">
-              <span>💼 ลากิจ</span>
+            <label style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:12.5px; background:#f8fafc; border:1px solid var(--border); padding:8px 10px; border-radius:6px; cursor:pointer;">
+              <span style="display:inline-flex; align-items:center; gap:6px;"><input type="radio" name="leaveTypeRadio" value="ลากิจ" onchange="updateLeaveDaysSummary()"><span>💼 ลากิจ</span></span>
+              <span class="leave-quota-chip">ไม่เกิน 1 คน/วัน</span>
             </label>
             <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; background:#f8fafc; border:1px solid var(--border); padding:8px 10px; border-radius:6px; cursor:pointer;">
               <input type="radio" name="leaveTypeRadio" value="อบรม" onchange="updateLeaveDaysSummary()">

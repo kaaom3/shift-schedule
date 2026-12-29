@@ -3135,9 +3135,10 @@
         });
       });
 
-      // Assign sequence order 1, 2, 3... per day (by recordedAt ascending, fallback to AGENTS order)
+      // Assign sequence order 1, 2... per leave type per day (so ลาพักร้อน 1-2 and ลากิจ 1 show clearly)
       const dayOrderMap = {};
       const dailySums = {};
+      const dailyTypeTakers = {};
       for (let d = 1; d <= daysInMonth; d++) {
         dayEntries[d].sort((a, b) => {
           const tA = a.rec.recordedAt ? Date.parse(a.rec.recordedAt) : Number.MAX_SAFE_INTEGER;
@@ -3146,8 +3147,18 @@
           return (agentIndexMap[a.agent] ?? 999) - (agentIndexMap[b.agent] ?? 999);
         });
         dayOrderMap[d] = {};
-        dayEntries[d].forEach((entry, idx) => {
-          dayOrderMap[d][entry.agent] = { orderNum: idx + 1, rec: entry.rec };
+        dailyTypeTakers[d] = { "ลาพักร้อน": [], "ลากิจ": [] };
+        const typeCounters = {};
+        dayEntries[d].forEach((entry) => {
+          const lvType = entry.rec.leaveType || "ลาพักร้อน";
+          typeCounters[lvType] = (typeCounters[lvType] || 0) + 1;
+          dayOrderMap[d][entry.agent] = { orderNum: typeCounters[lvType], rec: entry.rec };
+          if (dailyTypeTakers[d][lvType]) {
+            const thN = (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[entry.agent])
+              ? AGENT_NAME_MAP[entry.agent]
+              : (entry.rec.thName || entry.agent);
+            dailyTypeTakers[d][lvType].push(`คุณ${thN}`);
+          }
         });
         dailySums[d] = dayEntries[d].length;
       }
@@ -3190,6 +3201,7 @@
         dayMeta,
         dayOrderMap,
         dailySums,
+        dailyTypeTakers,
         agentTotals,
         maxAgentTotal,
         grandTotal,
@@ -3349,7 +3361,16 @@
             const wmCls = showWm ? "lc-cell-noleave lc-has-watermark" : "lc-cell-noleave";
             bodyHtml += `<td class="${wmCls}" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="วันที่ ${dm.day} ${mShort} — ห้ามลา">${watermark}</td>`;
           } else {
-            bodyHtml += `<td class="lc-cell-empty" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="คลิกเพื่อลงลาให้คุณ${escapeHtml(thName)} วันที่ ${dm.day} ${mShort}"></td>`;
+            const dtTakers = (grid.dailyTypeTakers && grid.dailyTypeTakers[dm.day]) || {};
+            const vacList = dtTakers["ลาพักร้อน"] || [];
+            const busList = dtTakers["ลากิจ"] || [];
+            const quotaTips = [];
+            if (vacList.length >= 2) quotaTips.push(`🚫 ลาพักร้อนเต็ม (${vacList.length}/2: ${vacList.join(", ")})`);
+            if (busList.length >= 1) quotaTips.push(`🚫 ลากิจเต็ม (${busList.length}/1: ${busList.join(", ")})`);
+            const emptyTip = quotaTips.length > 0
+              ? `วันที่ ${dm.day} ${mShort} | ${quotaTips.join(" | ")}`
+              : `คลิกเพื่อลงลาให้คุณ${thName} วันที่ ${dm.day} ${mShort}`;
+            bodyHtml += `<td class="lc-cell-empty" onclick="openLeaveQuickFromCalendarCell('${safeAg}', ${dm.day})" title="${escapeHtml(emptyTip)}"></td>`;
           }
         });
 
@@ -3497,6 +3518,17 @@
       }
 
       if (typeof updateLeaveDaysSummary === "function") updateLeaveDaysSummary();
+
+      // แจ้งเตือนทันทีเมื่อคลิกวันที่โควตาลาพักร้อน (2 คน) หรือ ลากิจ (1 คน) เต็มแล้ว พร้อมระบุชื่อผู้ที่ลาไปแล้ว
+      if (!isClosedDay && !hadExistingLeave && typeof getDailyLeaveQuotaStatus === "function") {
+        const vacSt = getDailyLeaveQuotaStatus(yearAD, month, day, "ลาพักร้อน", agentName, slotKey);
+        const busSt = getDailyLeaveQuotaStatus(yearAD, month, day, "ลากิจ", agentName, slotKey);
+        if (vacSt.isFull && busSt.isFull) {
+          showToast(`🚫 วันที่ ${day} ${mShort} พักร้อนเต็ม (2/2: ${vacSt.takerNamesText}) และ ลากิจเต็ม (1/1: ${busSt.takerNamesText})`);
+        } else if (vacSt.isFull) {
+          showToast(`🚫 วันที่ ${day} ${mShort} ลาพักร้อนเต็มแล้ว (ครบ 2/2 คน) — ลาไปแล้ว: ${vacSt.takerNamesText}`);
+        }
+      }
     }
 
     if (typeof window !== "undefined") {

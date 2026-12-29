@@ -492,11 +492,100 @@
       updateLeaveDaysSummary();
     }
 
+    // =========================================================================
+    // DAILY LEAVE QUOTA RULES (1 วัน: ลาพักร้อนสูงสุด 2 คน, ลากิจสูงสุด 1 คน)
+    // =========================================================================
+    const DAILY_LEAVE_QUOTA_LIMITS = {
+      "ลาพักร้อน": 2,
+      "ลากิจ": 1
+    };
+
+    function getDailyLeaveQuotaStatus(yearAD, month, day, leaveType, excludeAgent, excludeSlotKey) {
+      const targetDay = Number(day);
+      const normType = (typeof normalizeLeaveType === "function")
+        ? normalizeLeaveType(leaveType)
+        : String(leaveType || "").trim();
+      const limit = Object.prototype.hasOwnProperty.call(DAILY_LEAVE_QUOTA_LIMITS, normType)
+        ? DAILY_LEAVE_QUOTA_LIMITS[normType]
+        : null;
+
+      const records = (typeof collectMonthLeaveRecords === "function")
+        ? collectMonthLeaveRecords(yearAD, month)
+        : [];
+
+      const takers = [];
+      const seenAgents = new Set();
+
+      records.forEach(rec => {
+        if (!rec) return;
+        if (excludeSlotKey && rec.slotKey === excludeSlotKey) return;
+        if (excludeAgent && (
+          rec.agent === excludeAgent ||
+          (typeof isSameAgent === "function" && isSameAgent(rec.agent, excludeAgent))
+        )) return;
+
+        const recType = (typeof normalizeLeaveType === "function")
+          ? normalizeLeaveType(rec.leaveType)
+          : String(rec.leaveType || "").trim();
+        if (recType !== normType) return;
+
+        const recDays = Array.isArray(rec.dates) ? rec.dates.map(Number) : [];
+        if (!recDays.includes(targetDay)) return;
+
+        if (!seenAgents.has(rec.agent)) {
+          seenAgents.add(rec.agent);
+          const thName = (typeof AGENT_NAME_MAP !== "undefined" && AGENT_NAME_MAP[rec.agent])
+            ? AGENT_NAME_MAP[rec.agent]
+            : (rec.thName || rec.agent);
+          takers.push({ agent: rec.agent, thName });
+        }
+      });
+
+      const takerNamesText = takers.map(t => `คุณ${t.thName}`).join(", ");
+      const used = takers.length;
+      const isFull = (limit !== null) && (used >= limit);
+      const remaining = (limit !== null) ? Math.max(0, limit - used) : Infinity;
+
+      return {
+        day: targetDay,
+        leaveType: normType,
+        limit,
+        used,
+        remaining,
+        isFull,
+        takers,
+        takerNamesText
+      };
+    }
+
+    function checkLeaveQuotaConflicts(yearAD, month, daysArr, leaveType, excludeAgent, excludeSlotKey) {
+      const conflicts = [];
+      const partials = [];
+      (daysArr || []).forEach(d => {
+        const st = getDailyLeaveQuotaStatus(yearAD, month, d, leaveType, excludeAgent, excludeSlotKey);
+        if (st.limit === null) return;
+        if (st.isFull) conflicts.push(st);
+        else if (st.used > 0) partials.push(st);
+      });
+      return { conflicts, partials };
+    }
+
+    function formatQuotaConflictPlainText(conflicts, month, leaveType) {
+      const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month])
+        ? THAI_MONTHS_SHORT[month] : "";
+      const lines = conflicts.map(c =>
+        `• วันที่ ${c.day} ${mShort} — ${c.leaveType}เต็มแล้ว (ครบ ${c.used}/${c.limit} คน)\n  ผู้ที่ลาไปแล้ว: ${c.takerNamesText}`
+      );
+      return `🚫 ไม่สามารถลง${leaveType}ได้ เนื่องจากโควตาเต็มแล้ว\n\n${lines.join("\n\n")}`;
+    }
+
     function updateLeaveDaysSummary() {
       const summaryEl = document.getElementById("leaveModalDaysSummaryText");
       const noticeEl = document.getElementById("leaveModalNoLeaveNotice");
+      const quotaEl = document.getElementById("leaveModalQuotaNotice");
       if (!summaryEl || !currentEditingLeaveSlot) {
         if (noticeEl) noticeEl.style.display = "none";
+        if (quotaEl) quotaEl.style.display = "none";
         return;
       }
       const checkboxes = Array.from(document.querySelectorAll('input[name="leaveDayCheckbox"]:checked'));
@@ -512,21 +601,51 @@
         summaryEl.innerHTML = `<span style="color:#0284c7; font-weight:600;">📅 ลาเฉพาะวัน: <strong>${datesStr}</strong> (${selectedDays.length} วัน)</span>`;
       }
 
+      let selectedType = "ลาพักร้อน";
+      const radios = document.getElementsByName("leaveTypeRadio");
+      for (let r of radios) { if (r.checked) selectedType = r.value; }
+
+      const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) ||
+                      (typeof currentUser !== "undefined" && currentUser && currentUser.role === "ADMIN");
+      const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[currentEditingLeaveSlot.month])
+        ? THAI_MONTHS_SHORT[currentEditingLeaveSlot.month] : "";
+
+      const blockedDays = (typeof getMonthNoLeaveDays === "function")
+        ? getMonthNoLeaveDays(currentEditingLeaveSlot.yearAD, currentEditingLeaveSlot.month)
+        : [];
+
+      // Highlight day chips in the current week that have reached daily quota for selectedType
+      (currentEditingLeaveSlot.weekDays || []).forEach(d => {
+        const lbl = document.getElementById(`leave_day_label_${d}`);
+        if (!lbl) return;
+        const st = getDailyLeaveQuotaStatus(
+          currentEditingLeaveSlot.yearAD,
+          currentEditingLeaveSlot.month,
+          d,
+          selectedType,
+          currentEditingLeaveSlot.agentName,
+          currentEditingLeaveSlot.slotKey
+        );
+        const isBlocked = blockedDays.includes(d);
+        if (st.isFull) {
+          lbl.classList.add("leave-day-quota-full");
+          lbl.title = `วันที่ ${d} ${mShort} — ${st.leaveType}เต็มแล้ว (${st.used}/${st.limit} คน): ${st.takerNamesText}`;
+        } else {
+          lbl.classList.remove("leave-day-quota-full");
+          if (isBlocked) {
+            lbl.title = `วันที่ ${d} ${mShort} ห้ามลา`;
+          } else if (st.limit !== null && st.used > 0) {
+            lbl.title = `วันที่ ${d} ${mShort} — ${st.leaveType}แล้ว ${st.used}/${st.limit} คน (${st.takerNamesText})`;
+          } else {
+            lbl.title = "";
+          }
+        }
+      });
+
       // Show dynamic notice when selected days include a closed (ห้ามลา) date
       if (noticeEl) {
-        const blockedDays = (typeof getMonthNoLeaveDays === "function")
-          ? getMonthNoLeaveDays(currentEditingLeaveSlot.yearAD, currentEditingLeaveSlot.month)
-          : [];
         const conflictDays = selectedDays.filter(d => blockedDays.includes(d));
         if (conflictDays.length > 0) {
-          let selectedType = "ลาพักร้อน";
-          const radios = document.getElementsByName("leaveTypeRadio");
-          for (let r of radios) { if (r.checked) selectedType = r.value; }
-          const isAdmin = (typeof isAdminMode !== "undefined" && isAdminMode) ||
-                          (typeof currentUser !== "undefined" && currentUser && currentUser.role === "ADMIN");
-          const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[currentEditingLeaveSlot.month])
-            ? THAI_MONTHS_SHORT[currentEditingLeaveSlot.month] : "";
-
           if (isAdmin) {
             noticeEl.style.display = "block";
             noticeEl.style.background = "#eff6ff";
@@ -544,6 +663,41 @@
           }
         } else {
           noticeEl.style.display = "none";
+        }
+      }
+
+      // Show live daily quota banner (ลาพักร้อน <= 2 คน/วัน, ลากิจ <= 1 คน/วัน) + list who already took leave
+      if (quotaEl) {
+        const { conflicts, partials } = checkLeaveQuotaConflicts(
+          currentEditingLeaveSlot.yearAD,
+          currentEditingLeaveSlot.month,
+          selectedDays,
+          selectedType,
+          currentEditingLeaveSlot.agentName,
+          currentEditingLeaveSlot.slotKey
+        );
+        if (conflicts.length > 0) {
+          const esc = (typeof escapeHtml === "function") ? escapeHtml : (s => String(s));
+          const rowsHtml = conflicts.map(c =>
+            `<div style="margin-top:3px;">• <strong>วันที่ ${c.day} ${mShort}</strong> — ${esc(c.leaveType)}เต็มแล้ว (ครบ ${c.used}/${c.limit} คน)<br><span style="padding-left:10px; color:#881337;">👤 ผู้ที่ลาไปแล้ว: <strong>${esc(c.takerNamesText)}</strong></span></div>`
+          ).join("");
+          quotaEl.style.display = "block";
+          quotaEl.style.background = "#fff1f2";
+          quotaEl.style.border = "1.5px solid #f43f5e";
+          quotaEl.style.color = "#9f1239";
+          quotaEl.innerHTML = `<div>🚫 <strong>ไม่สามารถลง${esc(selectedType)}ได้ (โควตาเต็มแล้ว)</strong></div>${rowsHtml}`;
+        } else if (partials.length > 0) {
+          const esc = (typeof escapeHtml === "function") ? escapeHtml : (s => String(s));
+          const rowsHtml = partials.map(p =>
+            `<div style="margin-top:2px;">• วันที่ ${p.day} ${mShort} — มีผู้${esc(p.leaveType)}แล้ว ${p.used}/${p.limit} คน (${esc(p.takerNamesText)}) • <strong>เหลืออีก ${p.remaining} สิทธิ์</strong></div>`
+          ).join("");
+          quotaEl.style.display = "block";
+          quotaEl.style.background = "#fffbeb";
+          quotaEl.style.border = "1px solid #fcd34d";
+          quotaEl.style.color = "#92400e";
+          quotaEl.innerHTML = `<div>ℹ️ <strong>สถานะโควตา${esc(selectedType)}ประจำวัน:</strong></div>${rowsHtml}`;
+        } else {
+          quotaEl.style.display = "none";
         }
       }
     }
@@ -597,6 +751,27 @@
           const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
           showToast(`🔒 วันที่ ${conflictDays.join(", ")} ${mShort} ถูกปิดการลา (ห้ามลา) ไม่สามารถลง${selectedType}ได้`);
           return;
+        }
+      }
+
+      // กฎโควตารายวัน: 1 วัน ลาพักร้อนได้สูงสุด 2 คน และ ลากิจได้สูงสุด 1 คน
+      const { conflicts: quotaConflicts } = checkLeaveQuotaConflicts(yearAD, month, selectedDays, selectedType, agentName, slotKey);
+      if (quotaConflicts.length > 0) {
+        const mShort = (typeof THAI_MONTHS_SHORT !== "undefined" && THAI_MONTHS_SHORT[month]) ? THAI_MONTHS_SHORT[month] : "";
+        const plainMsg = formatQuotaConflictPlainText(quotaConflicts, month, selectedType);
+        const firstC = quotaConflicts[0];
+        const shortToast = `🚫 วันที่ ${firstC.day} ${mShort} ${firstC.leaveType}เต็มแล้ว (${firstC.used}/${firstC.limit} คน) — ลาไปแล้ว: ${firstC.takerNamesText}`;
+
+        if (!isAdminUser) {
+          showToast(shortToast);
+          alert(plainMsg);
+          return;
+        } else {
+          const proceed = confirm(`${plainMsg}\n\n⚠️ คุณกำลังใช้งานในโหมดหัวหน้างาน (Admin) ต้องการยืนยันบันทึกเกินโควตาหรือไม่?`);
+          if (!proceed) {
+            showToast(shortToast);
+            return;
+          }
         }
       }
 
@@ -2089,4 +2264,9 @@
 
 
 
-if (typeof window !== "undefined") { window.adminResetUserPin = adminResetUserPin; }
+if (typeof window !== "undefined") {
+  window.adminResetUserPin = adminResetUserPin;
+  window.DAILY_LEAVE_QUOTA_LIMITS = DAILY_LEAVE_QUOTA_LIMITS;
+  window.getDailyLeaveQuotaStatus = getDailyLeaveQuotaStatus;
+  window.checkLeaveQuotaConflicts = checkLeaveQuotaConflicts;
+}
